@@ -44,6 +44,14 @@ export const api = {
   // Coupons & Gateways & Orders
   validateCoupon: (body) => request('/coupons/validate', { method: 'POST', body }),
   getGateways: (region) => request(`/orders/gateways?region=${encodeURIComponent(region)}`),
+  createRazorpayOrder: (body, token) =>
+    request('/orders/razorpay/create-order', { method: 'POST', body, token }),
+  verifyRazorpayPayment: (body, token) =>
+    request('/orders/razorpay/verify', { method: 'POST', body, token }),
+  createStripeSession: (body, token) =>
+    request('/orders/stripe/create-session', { method: 'POST', body, token }),
+  verifyStripeSession: (body, token) =>
+    request('/orders/stripe/verify', { method: 'POST', body, token }),
   createOrder: (body, token) => request('/orders', { method: 'POST', body, token }),
   getMyOrders: (token) => request('/orders', { token }),
   getOrderDetail: (id, token) => request(`/orders/${id}`, { token }),

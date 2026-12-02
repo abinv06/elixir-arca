@@ -594,7 +594,55 @@ export const repo = {
   },
 
   // Orders & Returns
-  async createOrder({ user, items, shippingAddress, couponCode, gateway, paymentDetails }) {
+  async previewOrderSummary({ items, shippingAddress, couponCode }) {
+    const isIndia = shippingAddress.country.trim().toLowerCase() === 'india';
+    const allProducts = await this.getProducts();
+    let subtotalInr = 0;
+    const lineItems = [];
+
+    for (const item of items) {
+      const prod = allProducts.find((p) => p.id === item.productId);
+      if (!prod) return { error: `Product no longer available: ${item.productId}` };
+      const qty = Math.max(1, Math.min(20, Number(item.quantity) || 1));
+      if (prod.stock < qty) {
+        return { error: `Insufficient stock for ${prod.name} (${prod.stock} remaining).` };
+      }
+      const lineTotal = Number(prod.priceInr) * qty;
+      subtotalInr += lineTotal;
+      lineItems.push({
+        productId: prod.id,
+        name: prod.name,
+        image: prod.images?.[0] || '/images/miracle-oil.jpg',
+        quantity: qty,
+        unitPriceInr: Number(prod.priceInr),
+        totalInr: lineTotal,
+      });
+    }
+
+    let discountInr = 0;
+    let appliedCode = null;
+    if (couponCode) {
+      const check = await this.evaluateCoupon(couponCode, subtotalInr);
+      if (!check.valid) return { error: check.error };
+      discountInr = check.discountInr;
+      appliedCode = check.coupon.code;
+    }
+
+    const netSubtotal = Math.max(0, subtotalInr - discountInr);
+    const shippingInr = isIndia ? (netSubtotal >= 999 ? 0 : 79) : netSubtotal >= 8000 ? 0 : 1200;
+    const totalInr = netSubtotal + shippingInr;
+    return {
+      isIndia,
+      lineItems,
+      subtotalInr,
+      discountInr,
+      appliedCode,
+      shippingInr,
+      totalInr,
+    };
+  },
+
+  async createOrder({ user, items, shippingAddress, couponCode, gateway, paymentDetails, transactionIdOverride }) {
     const isIndia = shippingAddress.country.trim().toLowerCase() === 'india';
 
     if (supabaseAdmin) {
@@ -656,7 +704,9 @@ export const repo = {
           : gateway.id === 'razorpay'
           ? 'pay_rzp'
           : 'COD';
-      const transactionId = `${txPrefix}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+      const transactionId =
+        transactionIdOverride ||
+        `${txPrefix}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 
       const orderRow = {
         id: orderId,
@@ -771,7 +821,9 @@ export const repo = {
           : gateway.id === 'razorpay'
           ? 'pay_rzp'
           : 'COD';
-      const transactionId = `${txPrefix}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+      const transactionId =
+        transactionIdOverride ||
+        `${txPrefix}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 
       const order = {
         id: orderId,

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Tag,
   Globe,
@@ -55,9 +55,12 @@ export default function CheckoutPage() {
   const [couponError, setCouponError] = useState('');
 
   const [gateways, setGateways] = useState([]);
+  const [liveConfigured, setLiveConfigured] = useState({ razorpay: false, stripe: false });
   const [selectedGatewayId, setSelectedGatewayId] = useState('upi');
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+  const [upiString, setUpiString] = useState('');
   const [processingOrder, setProcessingOrder] = useState(false);
+  const [searchParams] = useSearchParams();
 
   // Sync saved user profile address if available
   useEffect(() => {
@@ -80,12 +83,43 @@ export default function CheckoutPage() {
   const isIndia = address.country.trim().toLowerCase() === 'india';
   const region = isIndia ? 'IN' : 'INTL';
 
+  // Handle return from live Stripe Hosted Checkout
+  useEffect(() => {
+    const stripeSessionId = searchParams.get('stripe_session_id');
+    if (!stripeSessionId || !userToken) return;
+    const savedPending = sessionStorage.getItem('ea_pending_stripe');
+    if (!savedPending) return;
+
+    const pending = JSON.parse(savedPending);
+    setProcessingOrder(true);
+    api
+      .verifyStripeSession(
+        {
+          sessionId: stripeSessionId,
+          items: pending.items,
+          shippingAddress: pending.shippingAddress,
+          couponCode: pending.couponCode,
+        },
+        userToken
+      )
+      .then((res) => {
+        sessionStorage.removeItem('ea_pending_stripe');
+        clearCart();
+        refreshStore();
+        notify(`Order ${res.order.id} confirmed via Stripe!`);
+        navigate(`/orders?placed=${res.order.id}`);
+      })
+      .catch((err) => notify(err.message, 'error'))
+      .finally(() => setProcessingOrder(false));
+  }, [searchParams, userToken]);
+
   // Fetch region-aware payment gateways
   useEffect(() => {
     api
       .getGateways(region)
       .then((res) => {
         setGateways(res.gateways || []);
+        setLiveConfigured(res.liveConfigured || { razorpay: false, stripe: false });
         if (res.gateways?.length && !res.gateways.some((g) => g.id === selectedGatewayId)) {
           setSelectedGatewayId(res.gateways[0].id);
         }
@@ -132,7 +166,17 @@ export default function CheckoutPage() {
 
   const selectedGateway = gateways.find((g) => g.id === selectedGatewayId);
 
-  const handleCheckoutSubmit = (e) => {
+  const loadRazorpaySdk = () =>
+    new Promise((resolve) => {
+      if (window.Razorpay) return resolve(true);
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+
+  const handleCheckoutSubmit = async (e) => {
     e.preventDefault();
     if (!isAuthenticated) {
       setAuthModalOpen(true);
@@ -143,6 +187,115 @@ export default function CheckoutPage() {
       notify('Please fill in your complete delivery address.', 'error');
       return;
     }
+
+    const orderItems = items.map((i) => ({ productId: i.productId, quantity: i.quantity }));
+    const couponCode = appliedCoupon?.code || null;
+
+    // UPI & Razorpay Cards flow
+    if (selectedGatewayId === 'upi' || selectedGatewayId === 'razorpay') {
+      setProcessingOrder(true);
+      try {
+        const res = await api.createRazorpayOrder(
+          {
+            items: orderItems,
+            shippingAddress: address,
+            couponCode,
+            paymentMethodId: selectedGatewayId,
+          },
+          userToken
+        );
+
+        if (res.mode === 'live') {
+          const loaded = await loadRazorpaySdk();
+          if (!loaded) {
+            notify('Failed to load Razorpay Checkout SDK. Check your connection.', 'error');
+            setProcessingOrder(false);
+            return;
+          }
+          const rzp = new window.Razorpay({
+            key: res.keyId,
+            amount: res.amount,
+            currency: res.currency,
+            name: 'ELIXIR ARCA™',
+            description: 'Botanical Rituals Order',
+            order_id: res.razorpayOrderId,
+            prefill: {
+              name: address.fullName,
+              email: address.email || undefined,
+              contact: address.phone,
+            },
+            theme: { color: '#D4AF37' },
+            handler: async (response) => {
+              try {
+                const verified = await api.verifyRazorpayPayment(
+                  {
+                    ...response,
+                    items: orderItems,
+                    shippingAddress: address,
+                    couponCode,
+                    paymentMethodId: selectedGatewayId,
+                  },
+                  userToken
+                );
+                clearCart();
+                refreshStore();
+                notify(`Order ${verified.order.id} paid & confirmed!`);
+                navigate(`/orders?placed=${verified.order.id}`);
+              } catch (err) {
+                notify(err.message, 'error');
+              } finally {
+                setProcessingOrder(false);
+              }
+            },
+            modal: {
+              ondismiss: () => setProcessingOrder(false),
+            },
+          });
+          rzp.open();
+          return;
+        }
+
+        // Sandbox preview with UPI QR & Card modal
+        setUpiString(res.upiString || '');
+        setProcessingOrder(false);
+        setPaymentModalOpen(true);
+      } catch (err) {
+        notify(err.message, 'error');
+        setProcessingOrder(false);
+      }
+      return;
+    }
+
+    // Stripe Global Cards flow
+    if (selectedGatewayId === 'stripe') {
+      setProcessingOrder(true);
+      try {
+        const res = await api.createStripeSession(
+          {
+            items: orderItems,
+            shippingAddress: address,
+            couponCode,
+            originUrl: window.location.origin,
+          },
+          userToken
+        );
+        if (res.mode === 'live' && res.url) {
+          sessionStorage.setItem(
+            'ea_pending_stripe',
+            JSON.stringify({ items: orderItems, shippingAddress: address, couponCode })
+          );
+          window.location.href = res.url;
+          return;
+        }
+        setProcessingOrder(false);
+        setPaymentModalOpen(true);
+      } catch (err) {
+        notify(err.message, 'error');
+        setProcessingOrder(false);
+      }
+      return;
+    }
+
     setPaymentModalOpen(true);
   };
 
@@ -524,6 +677,7 @@ export default function CheckoutPage() {
         onClose={() => setPaymentModalOpen(false)}
         gateway={selectedGateway}
         totalDisplay={formatPrice(totalInr)}
+        upiString={upiString}
         onConfirmPayment={handleConfirmPayment}
         processing={processingOrder}
       />

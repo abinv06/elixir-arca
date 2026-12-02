@@ -11,6 +11,7 @@ Full-stack luxury botanical skincare e-commerce platform built with **React + Vi
 
 ## Local Setup
 1. Copy `.env.example` to `server/.env` and fill in your Supabase keys (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`).
+   - *(Optional for live UPI & Card checkout)* Add `RAZORPAY_KEY_ID` + `RAZORPAY_KEY_SECRET` (for live Razorpay UPI QR, GPay/PhonePe/Paytm, and Indian/Global Cards) and `STRIPE_SECRET_KEY` (for live Stripe Card Checkout). Without them, gateways run in interactive Sandbox Preview mode.
 2. Install dependencies:
    ```bash
    npm run install:all
