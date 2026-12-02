@@ -1,0 +1,265 @@
+import express from 'express';
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import multer from 'multer';
+import { fileURLToPath } from 'url';
+import { repo } from '../repo.js';
+import { signToken, requireAdmin } from '../middleware/auth.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const UPLOAD_DIR = path.join(__dirname, '..', 'uploads');
+
+if (!fs.existsSync(UPLOAD_DIR)) {
+  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+}
+
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, UPLOAD_DIR),
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname) || '.jpg';
+    cb(null, `ea-${Date.now()}-${crypto.randomBytes(4).toString('hex')}${ext}`);
+  },
+});
+
+const upload = multer({
+  storage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+});
+
+const router = express.Router();
+
+router.post('/login', async (req, res) => {
+  try {
+    const { email, password } = req.body || {};
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Email and password are required.' });
+    }
+    const admin = await repo.verifyAdmin(email, password);
+    if (!admin) {
+      return res.status(401).json({ error: 'Invalid admin credentials.' });
+    }
+    const token = signToken(
+      { role: 'admin', email: admin.email, name: admin.name },
+      60 * 60 * 24
+    );
+    res.json({ token, admin });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/dashboard', requireAdmin, async (_req, res) => {
+  try {
+    const data = await repo.getAdminDashboard();
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/upload', requireAdmin, upload.array('images', 8), (req, res) => {
+  const urls = (req.files || []).map((f) => `/uploads/${f.filename}`);
+  res.json({ urls });
+});
+
+router.get('/products', requireAdmin, async (_req, res) => {
+  try {
+    const data = await repo.adminGetProductsAndCategories();
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/products', requireAdmin, async (req, res) => {
+  try {
+    const payload = req.body || {};
+    if (!payload.name || !payload.categoryId || !payload.priceInr) {
+      return res.status(400).json({ error: 'Name, category, and INR price are required.' });
+    }
+    const product = await repo.adminCreateProduct(payload);
+    res.status(201).json({ product });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.put('/products/:id', requireAdmin, async (req, res) => {
+  try {
+    const product = await repo.adminUpdateProduct(req.params.id, req.body || {});
+    if (!product) return res.status(404).json({ error: 'Product not found.' });
+    res.json({ product });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.delete('/products/:id', requireAdmin, async (req, res) => {
+  try {
+    const ok = await repo.adminDeleteProduct(req.params.id);
+    if (!ok) return res.status(404).json({ error: 'Product not found.' });
+    res.json({ success: true, removedId: req.params.id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/categories', requireAdmin, async (req, res) => {
+  try {
+    const { name, description, image } = req.body || {};
+    if (!name || !name.trim()) {
+      return res.status(400).json({ error: 'Category name is required.' });
+    }
+    const category = await repo.adminCreateCategory({ name, description, image });
+    res.status(201).json({ category });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.put('/categories/:id', requireAdmin, async (req, res) => {
+  try {
+    const category = await repo.adminUpdateCategory(req.params.id, req.body || {});
+    if (!category) return res.status(404).json({ error: 'Category not found.' });
+    res.json({ category });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.delete('/categories/:id', requireAdmin, async (req, res) => {
+  try {
+    const ok = await repo.adminDeleteCategory(req.params.id);
+    if (!ok) return res.status(404).json({ error: 'Category not found.' });
+    res.json({ success: true, removedId: req.params.id });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+router.get('/orders', requireAdmin, async (req, res) => {
+  try {
+    const orders = await repo.adminGetOrders(req.query);
+    res.json({ orders });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.put('/orders/:id/status', requireAdmin, async (req, res) => {
+  try {
+    const { orderStatus, trackingNumber, courier, note } = req.body || {};
+    const validStatuses = ['Placed', 'Confirmed', 'Crafted & Packed', 'Shipped', 'Delivered', 'Cancelled'];
+    if (!validStatuses.includes(orderStatus)) {
+      return res.status(400).json({ error: 'Invalid order status.' });
+    }
+    const order = await repo.adminUpdateOrderStatus(req.params.id, {
+      orderStatus,
+      trackingNumber,
+      courier,
+      note,
+    });
+    if (!order) return res.status(404).json({ error: 'Order not found.' });
+    res.json({ order });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.put('/orders/:id/return', requireAdmin, async (req, res) => {
+  try {
+    const { status, adminNote } = req.body || {};
+    const validReturnStatuses = [
+      'Requested',
+      'Approved',
+      'Pickup Scheduled',
+      'Refunded',
+      'Completed',
+      'Rejected',
+    ];
+    if (!validReturnStatuses.includes(status)) {
+      return res.status(400).json({ error: 'Invalid return status.' });
+    }
+    const order = await repo.adminUpdateReturnStatus(req.params.id, { status, adminNote });
+    if (!order) return res.status(404).json({ error: 'Order or return request not found.' });
+    res.json({ order });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/coupons', requireAdmin, async (_req, res) => {
+  try {
+    const coupons = await repo.adminGetCoupons();
+    res.json({ coupons });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/coupons', requireAdmin, async (req, res) => {
+  try {
+    const { code, value } = req.body || {};
+    if (!code || !value) {
+      return res.status(400).json({ error: 'Coupon code and value are required.' });
+    }
+    const result = await repo.adminCreateCoupon(req.body);
+    if (result.error) return res.status(400).json(result);
+    res.status(201).json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.put('/coupons/:id', requireAdmin, async (req, res) => {
+  try {
+    const coupon = await repo.adminUpdateCoupon(req.params.id, req.body || {});
+    if (!coupon) return res.status(404).json({ error: 'Coupon not found.' });
+    res.json({ coupon });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.delete('/coupons/:id', requireAdmin, async (req, res) => {
+  try {
+    const ok = await repo.adminDeleteCoupon(req.params.id);
+    if (!ok) return res.status(404).json({ error: 'Coupon not found.' });
+    res.json({ success: true, removedId: req.params.id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/contacts', requireAdmin, async (_req, res) => {
+  try {
+    const contacts = await repo.adminGetContacts();
+    res.json({ contacts });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.put('/contacts/:id', requireAdmin, async (req, res) => {
+  try {
+    const contact = await repo.adminUpdateContact(req.params.id, req.body?.status);
+    if (!contact) return res.status(404).json({ error: 'Inquiry not found.' });
+    res.json({ contact });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.delete('/contacts/:id', requireAdmin, async (req, res) => {
+  try {
+    const ok = await repo.adminDeleteContact(req.params.id);
+    if (!ok) return res.status(404).json({ error: 'Inquiry not found.' });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+export default router;

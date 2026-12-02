@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --ea-obsidian: #09090b;
+    --ea-surface: #111114;
+    --ea-card: #16161a;
+    --ea-gold: #d4af37;
+    --ea-gold-light: #ebd28f;
+    --ea-gold-muted: #9f8132;
+    --ea-ivory: #f5f0e6;
+    --ea-stone: #a8a29e;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: #09090b;
+    color: #f5f0e6;
+  }
+
+  h1, h2, h3, h4, .font-serif-luxury {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+  }
+}
+
+/* Subtle obsidian marble texture & gold hairlines */
+.bg-obsidian-marble {
+  background-color: #09090b;
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(212, 175, 55, 0.08), transparent 40%),
+    radial-gradient(circle at 82% 22%, rgba(212, 175, 55, 0.05), transparent 36%),
+    radial-gradient(circle at 50% 88%, rgba(180, 140, 44, 0.06), transparent 45%);
+}
+
+.gold-border-subtle {
+  border: 1px solid rgba(212, 175, 55, 0.22);
+}
+
+.gold-border-glow {
+  border: 1px solid rgba(212, 175, 55, 0.42);
+  box-shadow: 0 0 28px rgba(212, 175, 55, 0.08);
+}
+
+.gold-gradient-text {
+  background: linear-gradient(135deg, #f3e2b3 0%, #d4af37 50%, #b58d2d 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.gold-btn {
+  background: linear-gradient(135deg, #e5c98b 0%, #d4af37 55%, #b38728 100%);
+  color: #09090b;
+  font-weight: 600;
+  transition: all 0.25s ease;
+}
+
+.gold-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow: 0 8px 24px rgba(212, 175, 55, 0.25);
+  transform: translateY(-1px);
+}
+
+.gold-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Custom thin dark scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0b0b0e;
+}
+::-webkit-scrollbar-thumb {
+  background: #27272e;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(212, 175, 55, 0.5);
+}
