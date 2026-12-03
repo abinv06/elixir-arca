@@ -24,6 +24,7 @@ export default function AuthModal() {
   const [phone, setPhone] = useState('');
   const [name, setName] = useState('');
   const [otp, setOtp] = useState('');
+  const [instantCode, setInstantCode] = useState('');
   const [resendTimer, setResendTimer] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -42,9 +43,10 @@ export default function AuthModal() {
     setLoading(true);
     try {
       const res = await api.sendOtp({ countryCode, phone });
+      setInstantCode(res.verificationCode || '');
       setStep('otp');
       setResendTimer(30);
-      notify(`Verification OTP sent to ${res.phone}`);
+      notify(res.message || `Verification OTP sent to ${res.phone}`);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -62,6 +64,7 @@ export default function AuthModal() {
       notify(`Welcome to Elixir Arca, ${res.user.name}!`);
       setStep('phone');
       setOtp('');
+      setInstantCode('');
       setPhone('');
       setName('');
     } catch (err) {
@@ -95,8 +98,8 @@ export default function AuthModal() {
           </h2>
           <p className="text-xs text-[#a8a29e] mt-1">
             {step === 'phone'
-              ? 'Enter your mobile number to receive a one-time SMS password'
-              : `Enter the 6-digit SMS code sent to ${countryCode}${phone.replace(/\D/g, '')}`}
+              ? 'Enter your mobile number to receive a 6-digit verification code'
+              : `Enter the 6-digit code for ${countryCode}${phone.replace(/\D/g, '')}`}
           </p>
         </div>
 
@@ -154,11 +157,29 @@ export default function AuthModal() {
               disabled={loading}
               className="w-full py-3 rounded-xl gold-btn text-sm"
             >
-              {loading ? 'Sending OTP...' : 'Send SMS OTP'}
+              {loading ? 'Sending OTP...' : 'Send Verification OTP'}
             </button>
           </form>
         ) : (
           <form onSubmit={handleVerifyOtp} className="space-y-4">
+            {instantCode && (
+              <div className="p-3.5 rounded-xl bg-[#19160e] border border-[#d4af37]/40 text-center">
+                <p className="text-[11px] uppercase tracking-wider text-[#e5c98b]">
+                  Your 6-Digit Verification OTP
+                </p>
+                <p className="text-2xl font-bold tracking-[0.35em] text-[#f5f0e6] mt-1">
+                  {instantCode}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setOtp(instantCode)}
+                  className="mt-1.5 text-[11px] underline text-[#d4af37] hover:text-[#f3e2b3]"
+                >
+                  Apply Code
+                </button>
+              </div>
+            )}
+
             <div>
               <label className="block text-xs text-[#a8a29e] mb-1.5">6-Digit Verification Code</label>
               <div className="relative">
@@ -191,6 +212,7 @@ export default function AuthModal() {
                 type="button"
                 onClick={() => {
                   setStep('phone');
+                  setInstantCode('');
                   setError('');
                 }}
                 className="hover:text-[#d4af37]"

@@ -16,6 +16,7 @@ const CheckoutPage = lazy(() => import('./pages/CheckoutPage'));
 const OrdersPage = lazy(() => import('./pages/OrdersPage'));
 const ContactPage = lazy(() => import('./pages/ContactPage'));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
+const PolicyPage = lazy(() => import('./pages/PolicyPage'));
 
 function PageLoader() {
   return (
@@ -67,6 +68,9 @@ function AppShell() {
                     <Route path="/checkout" element={<CheckoutPage />} />
                     <Route path="/orders" element={<OrdersPage />} />
                     <Route path="/contact" element={<ContactPage />} />
+                    <Route path="/return-policy" element={<PolicyPage type="return" />} />
+                    <Route path="/privacy-policy" element={<PolicyPage type="privacy" />} />
+                    <Route path="/disclaimer" element={<PolicyPage type="disclaimer" />} />
                     <Route path="/admin" element={<AdminPage />} />
                   </Routes>
                 </Suspense>

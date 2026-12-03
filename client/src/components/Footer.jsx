@@ -73,6 +73,21 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
+                <Link to="/return-policy" className="hover:text-[#d4af37] transition">
+                  Return &amp; Refund Policy
+                </Link>
+              </li>
+              <li>
+                <Link to="/privacy-policy" className="hover:text-[#d4af37] transition">
+                  Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link to="/disclaimer" className="hover:text-[#d4af37] transition">
+                  Disclaimer
+                </Link>
+              </li>
+              <li>
                 <Link to="/admin" className="hover:text-[#d4af37] transition inline-flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5 text-[#d4af37]" /> Admin Portal
                 </Link>
