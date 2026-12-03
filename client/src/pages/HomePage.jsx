@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import ProductCard from '../components/ProductCard';
+import SeoHead from '../components/SeoHead';
 
 export default function HomePage() {
   const { categories, products, activeCoupons, notify, loading } = useStore();
@@ -29,6 +30,20 @@ export default function HomePage() {
 
   return (
     <div className="bg-obsidian-marble">
+      <SeoHead
+        title="Elixir Arca™ — Botanical Rituals | Handcrafted Soaps & Facial Alchemy"
+        description="Shop Elixir Arca™ cold-processed artisanal botanical soaps (Sandalwood, Saffron & Turmeric, Lavender), 24-herb Miracle Oil serum, and natural lip balms. Free India shipping ₹999+ & worldwide DHL Express."
+        image="/images/miracle-oil.jpg"
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'Store',
+          name: 'Elixir Arca™ Botanical Rituals',
+          description: 'Small-batch cold-processed botanical soaps, facial alchemy serums, and natural balms.',
+          url: window.location.origin,
+          priceRange: '₹399 - ₹2,499',
+          image: `${window.location.origin}/images/miracle-oil.jpg`,
+        }}
+      />
       {/* HERO SECTION */}
       <section className="relative overflow-hidden border-b border-[#d4af37]/20">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(212,175,55,0.14),transparent_55%)] pointer-events-none" />
@@ -92,6 +107,8 @@ export default function HomePage() {
                   <img
                     src="/images/miracle-oil.jpg"
                     alt="Elixir Arca Miracle Oil"
+                    fetchPriority="high"
+                    decoding="async"
                     className="w-full h-full object-cover"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />

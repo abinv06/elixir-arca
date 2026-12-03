@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Search, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import ProductCard from '../components/ProductCard';
+import SeoHead from '../components/SeoHead';
 
 export default function ShopPage() {
   const { categories, products, loading } = useStore();
@@ -68,6 +69,14 @@ export default function ShopPage() {
 
   return (
     <div className="bg-obsidian-marble min-h-screen py-10 sm:py-14">
+      <SeoHead
+        title={`${activeCategoryObj ? activeCategoryObj.name : 'All Botanical Rituals'} | Elixir Arca™`}
+        description={
+          activeCategoryObj?.description ||
+          'Browse Elixir Arca™ cold-processed botanical soaps, Miracle Oil facial serum, crimson rose balm, and sacred gift coffrets.'
+        }
+        image={activeCategoryObj?.image || '/images/soap-sandalwood.jpg'}
+      />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="text-center max-w-2xl mx-auto mb-10">

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Mail, Phone, MapPin, Globe, Send, CheckCircle2, Sparkles } from 'lucide-react';
 import { api } from '../services/api';
 import { useStore } from '../context/StoreContext';
+import SeoHead from '../components/SeoHead';
 
 export default function ContactPage() {
   const { notify } = useStore();
@@ -38,6 +39,10 @@ export default function ContactPage() {
 
   return (
     <div className="bg-obsidian-marble min-h-screen py-12 sm:py-16">
+      <SeoHead
+        title="Contact Botanical Concierge | Elixir Arca™"
+        description="Contact Elixir Arca™ for skincare consultations, international shipping support, wedding gifting, and wholesale inquiries."
+      />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-2xl mx-auto mb-12">
           <div className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.22em] text-[#d4af37]">

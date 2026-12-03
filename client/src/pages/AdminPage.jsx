@@ -19,6 +19,7 @@ import {
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useStore } from '../context/StoreContext';
+import SeoHead from '../components/SeoHead';
 
 const EMPTY_PRODUCT = {
   name: '',
@@ -420,6 +421,7 @@ export default function AdminPage() {
 
   return (
     <div className="bg-obsidian-marble min-h-screen py-8 sm:py-10">
+      <SeoHead title="Admin Atelier | Elixir Arca™" noindex />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         {/* Top Admin Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#d4af37]/20">

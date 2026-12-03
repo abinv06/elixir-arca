@@ -17,6 +17,7 @@ import { useCurrency } from '../context/CurrencyContext';
 import { useStore } from '../context/StoreContext';
 import { api } from '../services/api';
 import PaymentModal from '../components/PaymentModal';
+import SeoHead from '../components/SeoHead';
 
 const COUNTRIES = [
   'India',
@@ -341,6 +342,7 @@ export default function CheckoutPage() {
 
   return (
     <div className="bg-obsidian-marble min-h-screen py-10 sm:py-14">
+      <SeoHead title="Secure Checkout | Elixir Arca™" noindex />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="mb-8">
           <span className="text-xs uppercase tracking-[0.22em] text-[#d4af37]">

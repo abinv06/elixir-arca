@@ -1,0 +1,16 @@
+{
+  "name": "Elixir Arca™ — Botanical Rituals",
+  "short_name": "Elixir Arca",
+  "description": "Cold-processed artisanal botanical soaps, Miracle Oil facial serum, and natural skin rituals crafted in India and shipped worldwide.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#d4af37",
+  "icons": [
+    {
+      "src": "/images/miracle-oil.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}

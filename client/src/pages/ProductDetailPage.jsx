@@ -19,6 +19,7 @@ import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useStore } from '../context/StoreContext';
 import ProductCard from '../components/ProductCard';
+import SeoHead from '../components/SeoHead';
 
 export default function ProductDetailPage() {
   const { id } = useParams();
@@ -126,6 +127,40 @@ export default function ProductDetailPage() {
 
   return (
     <div className="bg-obsidian-marble min-h-screen py-8 sm:py-12">
+      <SeoHead
+        title={`${product.name} — ₹${product.priceInr} | Elixir Arca™`}
+        description={product.shortDescription || product.description}
+        type="product"
+        image={images[0]}
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'Product',
+          name: product.name,
+          description: product.description || product.shortDescription,
+          sku: product.sku,
+          image: images.map((img) =>
+            img.startsWith('http') ? img : `${window.location.origin}${img}`
+          ),
+          brand: { '@type': 'Brand', name: 'Elixir Arca™' },
+          offers: {
+            '@type': 'Offer',
+            url: window.location.href,
+            priceCurrency: 'INR',
+            price: String(product.priceInr),
+            availability:
+              product.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+          },
+          ...(product.reviewCount > 0
+            ? {
+                aggregateRating: {
+                  '@type': 'AggregateRating',
+                  ratingValue: String(product.rating),
+                  reviewCount: String(product.reviewCount),
+                },
+              }
+            : {}),
+        }}
+      />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Breadcrumb */}
         <nav className="flex items-center gap-2 text-xs text-[#a8a29e] mb-6 flex-wrap">

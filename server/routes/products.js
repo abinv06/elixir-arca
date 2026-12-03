@@ -7,6 +7,7 @@ const router = express.Router();
 router.get('/store/meta', async (_req, res) => {
   try {
     const meta = await repo.getMeta();
+    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
     res.json(meta);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -16,6 +17,7 @@ router.get('/store/meta', async (_req, res) => {
 router.get('/products', async (req, res) => {
   try {
     const products = await repo.getProducts(req.query);
+    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
     res.json({ products });
   } catch (err) {
     res.status(500).json({ error: err.message });

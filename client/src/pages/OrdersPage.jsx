@@ -15,6 +15,7 @@ import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { useStore } from '../context/StoreContext';
+import SeoHead from '../components/SeoHead';
 
 const RETURN_REASONS = [
   'Damaged outer packaging or bottle during transit',
@@ -111,6 +112,7 @@ export default function OrdersPage() {
 
   return (
     <div className="bg-obsidian-marble min-h-screen py-10 sm:py-14">
+      <SeoHead title="Orders & Returns | Elixir Arca™" noindex />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
