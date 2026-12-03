@@ -3,7 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import compression from 'compression';
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -88,36 +88,40 @@ app.use(
 app.use(express.json({ limit: '1mb' }));
 
 // Rate Limiters
-const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 250,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: 'Too many requests. Please slow down and try again shortly.' },
-});
+function getClientIp(req) {
+  const rawIp =
+    req.headers['x-nf-client-connection-ip'] ||
+    req.headers['x-forwarded-for']?.split(',')[0]?.trim() ||
+    req.ip ||
+    '127.0.0.1';
+  return ipKeyGenerator(rawIp);
+}
 
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 25,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: 'Too many authentication attempts. Please wait a few minutes.' },
-});
+function createLimiter(max, error) {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: getClientIp,
+    validate: { ip: false, xForwardedForHeader: false },
+    message: { error },
+  });
+}
 
-const adminLoginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 12,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: 'Too many admin login attempts. Please wait 15 minutes.' },
-});
+const apiLimiter = createLimiter(250, 'Too many requests. Please slow down and try again shortly.');
+const authLimiter = createLimiter(25, 'Too many authentication attempts. Please wait a few minutes.');
+const adminLoginLimiter = createLimiter(12, 'Too many admin login attempts. Please wait 15 minutes.');
 
 app.use('/api', apiLimiter);
 app.use('/api/auth/register', authLimiter);
 app.use('/api/auth/login', authLimiter);
 app.use('/api/admin/login', adminLoginLimiter);
 
-const uploadsDir = path.join(__dirname, 'uploads');
+const isServerless = Boolean(
+  process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.LAMBDA_TASK_ROOT
+);
+const uploadsDir = isServerless ? '/tmp/elixir-arca-uploads' : path.join(__dirname, 'uploads');
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
@@ -390,13 +394,17 @@ app.use((err, _req, res, _next) => {
   res.status(err.status || 500).json({ error: err.message || 'Internal server error' });
 });
 
-app.listen(PORT, () => {
-  console.log(`Elixir Arca API running on http://localhost:${PORT}`);
-  console.log(
-    `Supabase connected (${SUPABASE_URL}) — mode: ${
-      hasSupabaseAdmin
-        ? 'FULL READ/WRITE (service_role)'
-        : 'CATALOG READ LIVE (add SUPABASE_SERVICE_ROLE_KEY in server/.env for full Postgres writes)'
-    }`
-  );
-});
+if (!isServerless) {
+  app.listen(PORT, () => {
+    console.log(`Elixir Arca API running on http://localhost:${PORT}`);
+    console.log(
+      `Supabase connected (${SUPABASE_URL}) — mode: ${
+        hasSupabaseAdmin
+          ? 'FULL READ/WRITE (service_role)'
+          : 'CATALOG READ LIVE (add SUPABASE_SERVICE_ROLE_KEY in server/.env for full Postgres writes)'
+      }`
+    );
+  });
+}
+
+export default app;

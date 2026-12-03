@@ -18,3 +18,6 @@ server/uploads/
 .DS_Store
 Thumbs.db
 *.log
+
+# Netlify CLI local state
+.netlify/
