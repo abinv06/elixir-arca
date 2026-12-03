@@ -14,7 +14,7 @@ import {
   Upload,
   X,
   ShieldCheck,
-  Sparkles,
+  KeyRound,
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -47,10 +47,20 @@ export default function AdminPage() {
   const { admin, adminToken, isAdminAuthenticated, loginAdmin, logoutAdmin } = useAuth();
   const { notify, refreshStore } = useStore();
 
-  // Login form
-  const [email, setEmail] = useState('');
+  // Login form (User ID or Email + Password)
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
+
+  // Admin account & password change form
+  const [accountForm, setAccountForm] = useState({
+    newUserId: '',
+    newName: '',
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
+  const [savingAccount, setSavingAccount] = useState(false);
 
   // Dashboard state
   const [activeTab, setActiveTab] = useState('overview');
@@ -122,20 +132,58 @@ export default function AdminPage() {
   useEffect(() => {
     if (isAdminAuthenticated) {
       fetchAllAdminData();
+      setAccountForm((prev) => ({
+        ...prev,
+        newUserId: admin?.userId || 'elixiradmin',
+        newName: admin?.name || '',
+      }));
     }
-  }, [isAdminAuthenticated, fetchAllAdminData]);
+  }, [isAdminAuthenticated, fetchAllAdminData, admin]);
 
   const handleAdminLogin = async (e) => {
     e.preventDefault();
     setLoginLoading(true);
     try {
-      const res = await api.adminLogin({ email, password });
+      const res = await api.adminLogin({ identifier, password });
       loginAdmin(res.token, res.admin);
+      setPassword('');
       notify('Welcome to Elixir Arca Admin Atelier.');
     } catch (err) {
       notify(err.message, 'error');
     } finally {
       setLoginLoading(false);
+    }
+  };
+
+  const handleUpdateAccount = async (e) => {
+    e.preventDefault();
+    if (accountForm.newPassword && accountForm.newPassword !== accountForm.confirmPassword) {
+      notify('New password and confirmation do not match.', 'error');
+      return;
+    }
+    setSavingAccount(true);
+    try {
+      const res = await api.adminUpdateAccount(
+        {
+          currentPassword: accountForm.currentPassword,
+          newPassword: accountForm.newPassword || undefined,
+          newUserId: accountForm.newUserId,
+          newName: accountForm.newName,
+        },
+        adminToken
+      );
+      loginAdmin(adminToken, res.admin);
+      setAccountForm((prev) => ({
+        ...prev,
+        currentPassword: '',
+        newPassword: '',
+        confirmPassword: '',
+      }));
+      notify('Admin credentials updated successfully!');
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setSavingAccount(false);
     }
   };
 
@@ -362,13 +410,13 @@ export default function AdminPage() {
 
           <form onSubmit={handleAdminLogin} className="space-y-4">
             <div>
-              <label className="block text-xs text-[#a8a29e] mb-1">Admin Email</label>
+              <label className="block text-xs text-[#a8a29e] mb-1">Admin User ID or Email</label>
               <input
-                type="email"
+                type="text"
                 required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@elixirarca.com"
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                placeholder="Enter User ID or admin email"
                 className="w-full rounded-xl bg-[#18181e] border border-white/15 px-3.5 py-2.5 text-sm text-[#f5f0e6] focus:outline-none focus:border-[#d4af37]"
               />
             </div>
@@ -380,7 +428,7 @@ export default function AdminPage() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••••••"
+                placeholder="Enter password"
                 className="w-full rounded-xl bg-[#18181e] border border-white/15 px-3.5 py-2.5 text-sm text-[#f5f0e6] focus:outline-none focus:border-[#d4af37]"
               />
             </div>
@@ -391,19 +439,7 @@ export default function AdminPage() {
               className="w-full py-3 rounded-xl gold-btn text-sm flex items-center justify-center gap-2"
             >
               <ShieldCheck className="w-4 h-4" />
-              <span>{loginLoading ? 'Authenticating...' : 'Enter Admin Dashboard'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setEmail('admin@elixirarca.com');
-                setPassword('ElixirAdmin@2026');
-              }}
-              className="w-full py-2 rounded-xl border border-[#d4af37]/25 text-xs text-[#e5c98b] hover:bg-[#d4af37]/10 flex items-center justify-center gap-1.5"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              Fill Default Admin Credentials
+              <span>{loginLoading ? 'Authenticating...' : 'Sign In to Admin Portal'}</span>
             </button>
           </form>
         </div>
@@ -458,6 +494,7 @@ export default function AdminPage() {
             { id: 'categories', label: `Categories (${categories.length})`, icon: FolderTree },
             { id: 'coupons', label: `Coupons (${coupons.length})`, icon: Tag },
             { id: 'contacts', label: `Inquiries (${contacts.length})`, icon: MessageSquare },
+            { id: 'security', label: 'Account & Password', icon: KeyRound },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -912,6 +949,112 @@ export default function AdminPage() {
                 </div>
               ))
             )}
+          </div>
+        )}
+
+        {/* ACCOUNT & PASSWORD SECURITY TAB */}
+        {activeTab === 'security' && (
+          <div className="max-w-xl">
+            <form
+              onSubmit={handleUpdateAccount}
+              className="p-6 rounded-2xl bg-[#121216] border border-[#d4af37]/25 space-y-4"
+            >
+              <div>
+                <h2 className="font-serif-luxury text-2xl text-[#f5f0e6]">
+                  Admin Credentials &amp; Password
+                </h2>
+                <p className="text-xs text-[#a8a29e] mt-1">
+                  Update your Admin User ID, display name, or rotate your password anytime.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <div>
+                  <label className="block text-[#a8a29e] mb-1">Admin Email (Primary)</label>
+                  <input
+                    type="text"
+                    disabled
+                    value={admin?.email || ''}
+                    className="w-full rounded-xl bg-[#0e0e12] border border-white/10 px-3 py-2.5 text-[#a8a29e]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[#a8a29e] mb-1">Admin User ID</label>
+                  <input
+                    type="text"
+                    required
+                    value={accountForm.newUserId}
+                    onChange={(e) => setAccountForm({ ...accountForm, newUserId: e.target.value })}
+                    placeholder="elixiradmin"
+                    className="w-full rounded-xl bg-[#18181e] border border-white/15 px-3 py-2.5 text-sm text-[#f5f0e6] focus:outline-none focus:border-[#d4af37]"
+                  />
+                </div>
+              </div>
+
+              <div className="text-xs">
+                <label className="block text-[#a8a29e] mb-1">Display Name</label>
+                <input
+                  type="text"
+                  value={accountForm.newName}
+                  onChange={(e) => setAccountForm({ ...accountForm, newName: e.target.value })}
+                  className="w-full rounded-xl bg-[#18181e] border border-white/15 px-3 py-2.5 text-sm text-[#f5f0e6] focus:outline-none focus:border-[#d4af37]"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-white/10 space-y-3 text-xs">
+                <div>
+                  <label className="block text-[#a8a29e] mb-1">Current Password *</label>
+                  <input
+                    type="password"
+                    required
+                    value={accountForm.currentPassword}
+                    onChange={(e) =>
+                      setAccountForm({ ...accountForm, currentPassword: e.target.value })
+                    }
+                    placeholder="Enter current password to confirm changes"
+                    className="w-full rounded-xl bg-[#18181e] border border-white/15 px-3 py-2.5 text-sm text-[#f5f0e6] focus:outline-none focus:border-[#d4af37]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[#a8a29e] mb-1">
+                      New Password (min 8 chars)
+                    </label>
+                    <input
+                      type="password"
+                      minLength={8}
+                      value={accountForm.newPassword}
+                      onChange={(e) =>
+                        setAccountForm({ ...accountForm, newPassword: e.target.value })
+                      }
+                      placeholder="Leave blank to keep current"
+                      className="w-full rounded-xl bg-[#18181e] border border-white/15 px-3 py-2.5 text-sm text-[#f5f0e6] focus:outline-none focus:border-[#d4af37]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[#a8a29e] mb-1">Confirm New Password</label>
+                    <input
+                      type="password"
+                      value={accountForm.confirmPassword}
+                      onChange={(e) =>
+                        setAccountForm({ ...accountForm, confirmPassword: e.target.value })
+                      }
+                      placeholder="Re-enter new password"
+                      className="w-full rounded-xl bg-[#18181e] border border-white/15 px-3 py-2.5 text-sm text-[#f5f0e6] focus:outline-none focus:border-[#d4af37]"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={savingAccount}
+                className="w-full py-3 rounded-xl gold-btn text-sm"
+              >
+                {savingAccount ? 'Updating Credentials...' : 'Save Admin Credentials'}
+              </button>
+            </form>
           </div>
         )}
       </div>

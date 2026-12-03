@@ -100,11 +100,8 @@ export default function OrdersPage() {
             onClick={() => setAuthModalOpen(true)}
             className="w-full py-3 rounded-xl gold-btn text-sm"
           >
-            Login with Phone &amp; OTP
+            Login with Contact No. &amp; OTP
           </button>
-          <p className="text-[11px] text-[#a8a29e]">
-            Tip: Use the demo patron button (+91 9876543210) inside the OTP modal to preview sample delivered orders!
-          </p>
         </div>
       </div>
     );

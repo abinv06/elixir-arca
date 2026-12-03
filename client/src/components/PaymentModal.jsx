@@ -73,7 +73,7 @@ export default function PaymentModal({
             <div>
               <span className="text-xs text-[#a8a29e] block">Amount Payable</span>
               <span className="text-[10px] text-[#d4af37] uppercase tracking-wider">
-                Sandbox Preview (Add API keys in .env for Live)
+                256-Bit Encrypted Payment
               </span>
             </div>
             <span className="text-2xl font-semibold text-[#e5c98b]">{totalDisplay}</span>

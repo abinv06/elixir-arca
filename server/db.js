@@ -23,6 +23,7 @@ export function verifyPassword(password, storedHash) {
 
 function createInitialData() {
   const adminEmail = process.env.ADMIN_EMAIL || 'admin@elixirarca.com';
+  const adminUserId = process.env.ADMIN_USER_ID || 'elixiradmin';
   const adminPassword = process.env.ADMIN_PASSWORD || 'ElixirAdmin@2026';
 
   const categories = [
@@ -772,6 +773,7 @@ function createInitialData() {
   return {
     admin: {
       email: adminEmail,
+      userId: adminUserId,
       passwordHash: hashPassword(adminPassword),
       name: 'Elixir Arca Founder & Admin',
     },

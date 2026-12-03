@@ -13,6 +13,69 @@ function normalizePhone(countryCode = '+91', phone = '') {
   return { cc, digits, fullPhone: `${cc}${digits}` };
 }
 
+async function dispatchSmsOtp(fullPhone, otp) {
+  // 1. Twilio SMS (Global + India)
+  if (
+    process.env.TWILIO_ACCOUNT_SID &&
+    process.env.TWILIO_AUTH_TOKEN &&
+    process.env.TWILIO_PHONE_NUMBER
+  ) {
+    const authHeader = Buffer.from(
+      `${process.env.TWILIO_ACCOUNT_SID}:${process.env.TWILIO_AUTH_TOKEN}`
+    ).toString('base64');
+    const params = new URLSearchParams({
+      To: fullPhone,
+      From: process.env.TWILIO_PHONE_NUMBER,
+      Body: `Your Elixir Arca verification code is ${otp}. Valid for 5 minutes.`,
+    });
+    const resp = await fetch(
+      `https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/Messages.json`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${authHeader}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: params.toString(),
+      }
+    );
+    if (!resp.ok) {
+      const errBody = await resp.text();
+      throw new Error(`Twilio SMS delivery failed: ${errBody}`);
+    }
+    return { provider: 'twilio' };
+  }
+
+  // 2. MSG91 SMS (India & International)
+  if (process.env.MSG91_AUTH_KEY && process.env.MSG91_TEMPLATE_ID) {
+    const resp = await fetch('https://control.msg91.com/api/v5/otp', {
+      method: 'POST',
+      headers: {
+        authkey: process.env.MSG91_AUTH_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        template_id: process.env.MSG91_TEMPLATE_ID,
+        mobile: fullPhone.replace('+', ''),
+        otp,
+      }),
+    });
+    if (!resp.ok) {
+      const errBody = await resp.text();
+      throw new Error(`MSG91 SMS delivery failed: ${errBody}`);
+    }
+    return { provider: 'msg91' };
+  }
+
+  // 3. Explicit server-side console logging only when OTP_DEV_CONSOLE=true
+  if (process.env.OTP_DEV_CONSOLE === 'true') {
+    console.log(`[ELIXIR ARCA OTP] ${fullPhone} => ${otp}`);
+    return { provider: 'dev_console' };
+  }
+
+  return null;
+}
+
 router.post('/send-otp', async (req, res) => {
   try {
     const { countryCode = '+91', phone } = req.body || {};
@@ -33,17 +96,19 @@ router.post('/send-otp', async (req, res) => {
       attempts: 0,
     });
 
-    const hasSmsProvider = Boolean(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN);
-    console.log(`[ELIXIR ARCA OTP] ${fullPhone} => ${otp}`);
+    const smsResult = await dispatchSmsOtp(fullPhone, otp);
+    if (!smsResult) {
+      return res.status(503).json({
+        error:
+          'SMS OTP gateway is not configured yet. Please add Twilio or MSG91 credentials in server/.env.',
+      });
+    }
 
     res.json({
       success: true,
       phone: fullPhone,
       expiresInSeconds: 300,
-      message: hasSmsProvider
-        ? `Verification code sent to ${fullPhone}`
-        : `Sandbox OTP generated for ${fullPhone}`,
-      ...(hasSmsProvider ? {} : { demoOtp: otp }),
+      message: `6-digit verification OTP sent to ${fullPhone}`,
     });
   } catch (err) {
     res.status(500).json({ error: err.message });

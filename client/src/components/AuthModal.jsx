@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { X, Smartphone, KeyRound, CheckCircle2, Sparkles } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, Smartphone, KeyRound, CheckCircle2 } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useStore } from '../context/StoreContext';
@@ -24,21 +24,27 @@ export default function AuthModal() {
   const [phone, setPhone] = useState('');
   const [name, setName] = useState('');
   const [otp, setOtp] = useState('');
-  const [demoOtp, setDemoOtp] = useState('');
+  const [resendTimer, setResendTimer] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (resendTimer <= 0) return;
+    const t = setTimeout(() => setResendTimer((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendTimer]);
 
   if (!authModalOpen) return null;
 
   const handleSendOtp = async (e) => {
-    e.preventDefault();
+    e?.preventDefault();
     setError('');
     setLoading(true);
     try {
       const res = await api.sendOtp({ countryCode, phone });
-      setDemoOtp(res.demoOtp || '');
       setStep('otp');
-      notify(`OTP sent to ${res.phone}`);
+      setResendTimer(30);
+      notify(`Verification OTP sent to ${res.phone}`);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -56,18 +62,13 @@ export default function AuthModal() {
       notify(`Welcome to Elixir Arca, ${res.user.name}!`);
       setStep('phone');
       setOtp('');
-      setDemoOtp('');
+      setPhone('');
+      setName('');
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
-  };
-
-  const fillDemoAccount = () => {
-    setCountryCode('+91');
-    setPhone('9876543210');
-    setName('Ananya Sharma');
   };
 
   return (
@@ -90,12 +91,12 @@ export default function AuthModal() {
             ELIXIR ARCA • BOTANICAL RITUALS
           </p>
           <h2 className="font-serif-luxury text-3xl font-semibold gold-gradient-text">
-            {step === 'phone' ? 'Patron Sign In' : 'Verify 6-Digit OTP'}
+            {step === 'phone' ? 'Sign In with Contact No.' : 'Verify 6-Digit OTP'}
           </h2>
           <p className="text-xs text-[#a8a29e] mt-1">
             {step === 'phone'
-              ? 'Sign in securely with your Indian or international mobile number'
-              : `Enter the verification code sent to ${countryCode}${phone.replace(/\D/g, '')}`}
+              ? 'Enter your mobile number to receive a one-time SMS password'
+              : `Enter the 6-digit SMS code sent to ${countryCode}${phone.replace(/\D/g, '')}`}
           </p>
         </div>
 
@@ -123,7 +124,7 @@ export default function AuthModal() {
             </div>
 
             <div>
-              <label className="block text-xs text-[#a8a29e] mb-1.5">Mobile Number</label>
+              <label className="block text-xs text-[#a8a29e] mb-1.5">Contact Number *</label>
               <div className="relative">
                 <Smartphone className="w-4 h-4 text-[#d4af37] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
@@ -131,19 +132,19 @@ export default function AuthModal() {
                   required
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="9876543210"
+                  placeholder="Enter mobile number"
                   className="w-full rounded-xl bg-[#18181e] border border-white/15 pl-10 pr-4 py-2.5 text-sm text-[#f5f0e6] focus:outline-none focus:border-[#d4af37]"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs text-[#a8a29e] mb-1.5">Full Name (optional for new patrons)</label>
+              <label className="block text-xs text-[#a8a29e] mb-1.5">Full Name (for new patrons)</label>
               <input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Your Name"
+                placeholder="Your Full Name"
                 className="w-full rounded-xl bg-[#18181e] border border-white/15 px-3.5 py-2.5 text-sm text-[#f5f0e6] focus:outline-none focus:border-[#d4af37]"
               />
             </div>
@@ -153,38 +154,11 @@ export default function AuthModal() {
               disabled={loading}
               className="w-full py-3 rounded-xl gold-btn text-sm"
             >
-              {loading ? 'Sending OTP...' : 'Send Verification OTP'}
-            </button>
-
-            <button
-              type="button"
-              onClick={fillDemoAccount}
-              className="w-full py-2 rounded-xl border border-[#d4af37]/25 text-xs text-[#e5c98b] hover:bg-[#d4af37]/10 transition flex items-center justify-center gap-1.5"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              Fill Demo Patron (+91 9876543210 with sample orders)
+              {loading ? 'Sending OTP...' : 'Send SMS OTP'}
             </button>
           </form>
         ) : (
           <form onSubmit={handleVerifyOtp} className="space-y-4">
-            {demoOtp && (
-              <div className="p-3.5 rounded-xl bg-[#d4af37]/10 border border-[#d4af37]/40 text-center">
-                <p className="text-[11px] uppercase tracking-wider text-[#e5c98b]">
-                  Sandbox OTP (No SMS Gateway Configured)
-                </p>
-                <p className="text-2xl font-bold tracking-[0.35em] text-[#f5f0e6] mt-1">
-                  {demoOtp}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setOtp(demoOtp)}
-                  className="mt-1.5 text-[11px] underline text-[#d4af37] hover:text-[#f3e2b3]"
-                >
-                  Auto-fill OTP
-                </button>
-              </div>
-            )}
-
             <div>
               <label className="block text-xs text-[#a8a29e] mb-1.5">6-Digit Verification Code</label>
               <div className="relative">
@@ -197,6 +171,7 @@ export default function AuthModal() {
                   value={otp}
                   onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
                   placeholder="••••••"
+                  autoFocus
                   className="w-full rounded-xl bg-[#18181e] border border-white/15 pl-10 pr-4 py-3 text-center text-lg tracking-[0.4em] text-[#f5f0e6] focus:outline-none focus:border-[#d4af37]"
                 />
               </div>
@@ -208,23 +183,27 @@ export default function AuthModal() {
               className="w-full py-3 rounded-xl gold-btn text-sm flex items-center justify-center gap-2"
             >
               <CheckCircle2 className="w-4 h-4" />
-              <span>{loading ? 'Verifying...' : 'Verify & Continue'}</span>
+              <span>{loading ? 'Verifying...' : 'Verify & Sign In'}</span>
             </button>
 
             <div className="flex items-center justify-between text-xs text-[#a8a29e]">
               <button
                 type="button"
-                onClick={() => setStep('phone')}
+                onClick={() => {
+                  setStep('phone');
+                  setError('');
+                }}
                 className="hover:text-[#d4af37]"
               >
                 ← Change Number
               </button>
               <button
                 type="button"
-                onClick={handleSendOtp}
-                className="text-[#e5c98b] hover:underline"
+                disabled={resendTimer > 0 || loading}
+                onClick={() => handleSendOtp()}
+                className="text-[#e5c98b] hover:underline disabled:opacity-50"
               >
-                Resend OTP
+                {resendTimer > 0 ? `Resend in ${resendTimer}s` : 'Resend OTP'}
               </button>
             </div>
           </form>

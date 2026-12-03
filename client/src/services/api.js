@@ -62,6 +62,7 @@ export const api = {
 
   // Admin
   adminLogin: (body) => request('/admin/login', { method: 'POST', body }),
+  adminUpdateAccount: (body, token) => request('/admin/account', { method: 'PUT', body, token }),
   adminDashboard: (token) => request('/admin/dashboard', { token }),
   adminUploadImages: (formData, token) =>
     request('/admin/upload', { method: 'POST', body: formData, isFormData: true, token }),

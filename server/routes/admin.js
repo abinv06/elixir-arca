@@ -40,19 +40,30 @@ const router = express.Router();
 
 router.post('/login', async (req, res) => {
   try {
-    const { email, password } = req.body || {};
-    if (!email || !password) {
-      return res.status(400).json({ error: 'Email and password are required.' });
+    const { identifier, email, password } = req.body || {};
+    const loginId = identifier || email;
+    if (!loginId || !password) {
+      return res.status(400).json({ error: 'User ID (or email) and password are required.' });
     }
-    const admin = await repo.verifyAdmin(email, password);
+    const admin = await repo.verifyAdmin(loginId, password);
     if (!admin) {
-      return res.status(401).json({ error: 'Invalid admin credentials.' });
+      return res.status(401).json({ error: 'Invalid admin User ID or password.' });
     }
     const token = signToken(
-      { role: 'admin', email: admin.email, name: admin.name },
+      { role: 'admin', email: admin.email, userId: admin.userId, name: admin.name },
       60 * 60 * 24
     );
     res.json({ token, admin });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.put('/account', requireAdmin, async (req, res) => {
+  try {
+    const result = await repo.changeAdminCredentials(req.admin.email, req.body || {});
+    if (result.error) return res.status(400).json({ error: result.error });
+    res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

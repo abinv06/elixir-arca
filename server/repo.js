@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { readDB, updateDB, verifyPassword } from './db.js';
+import { readDB, updateDB, hashPassword, verifyPassword } from './db.js';
 import { supabasePublic, supabaseAdmin, hasSupabaseAdmin } from './supabase.js';
 
 function mapCategoryRow(row) {
@@ -1004,24 +1004,100 @@ export const repo = {
   },
 
   // Admin
-  async verifyAdmin(email, password) {
+  async verifyAdmin(identifier, password) {
+    const clean = String(identifier || '').trim();
+    if (!clean || !password) return null;
+
+    if (supabaseAdmin) {
+      const { data: byEmail } = await supabaseAdmin
+        .from('admin_users')
+        .select('*')
+        .ilike('email', clean)
+        .maybeSingle();
+      const data =
+        byEmail ||
+        (
+          await supabaseAdmin
+            .from('admin_users')
+            .select('*')
+            .ilike('user_id', clean)
+            .maybeSingle()
+        ).data;
+
+      if (!data || !verifyPassword(password, data.password_hash)) return null;
+      return { email: data.email, userId: data.user_id || 'elixiradmin', name: data.name };
+    }
+
+    const db = readDB();
+    const matchesEmail = clean.toLowerCase() === db.admin.email.toLowerCase();
+    const matchesUserId =
+      db.admin.userId && clean.toLowerCase() === db.admin.userId.toLowerCase();
+    if ((!matchesEmail && !matchesUserId) || !verifyPassword(password, db.admin.passwordHash)) {
+      return null;
+    }
+    return { email: db.admin.email, userId: db.admin.userId || 'elixiradmin', name: db.admin.name };
+  },
+
+  async changeAdminCredentials(currentEmail, { currentPassword, newPassword, newUserId, newName }) {
+    if (!currentPassword) {
+      return { error: 'Current password is required.' };
+    }
+    if (newPassword && newPassword.length < 8) {
+      return { error: 'New password must be at least 8 characters long.' };
+    }
+    if (newUserId && !/^[a-zA-Z0-9_-]{3,32}$/.test(newUserId.trim())) {
+      return { error: 'User ID must be 3-32 characters (letters, numbers, _ or -).' };
+    }
+
     if (supabaseAdmin) {
       const { data } = await supabaseAdmin
         .from('admin_users')
         .select('*')
-        .ilike('email', email.trim())
+        .eq('email', currentEmail)
         .maybeSingle();
-      if (!data || !verifyPassword(password, data.password_hash)) return null;
-      return { email: data.email, name: data.name };
+      if (!data || !verifyPassword(currentPassword, data.password_hash)) {
+        return { error: 'Current password is incorrect.' };
+      }
+      const patch = {};
+      if (newPassword) patch.password_hash = hashPassword(newPassword);
+      if (newUserId && newUserId.trim()) patch.user_id = newUserId.trim();
+      if (newName && newName.trim()) patch.name = newName.trim();
+
+      if (Object.keys(patch).length === 0) {
+        return { error: 'No changes provided.' };
+      }
+
+      const { data: updated, error } = await supabaseAdmin
+        .from('admin_users')
+        .update(patch)
+        .eq('email', currentEmail)
+        .select()
+        .single();
+      if (error) return { error: error.message };
+      return {
+        admin: {
+          email: updated.email,
+          userId: updated.user_id || 'elixiradmin',
+          name: updated.name,
+        },
+      };
     }
-    const db = readDB();
-    if (
-      email.trim().toLowerCase() !== db.admin.email.toLowerCase() ||
-      !verifyPassword(password, db.admin.passwordHash)
-    ) {
-      return null;
-    }
-    return { email: db.admin.email, name: db.admin.name };
+
+    return updateDB((db) => {
+      if (!verifyPassword(currentPassword, db.admin.passwordHash)) {
+        return { error: 'Current password is incorrect.' };
+      }
+      if (newPassword) db.admin.passwordHash = hashPassword(newPassword);
+      if (newUserId && newUserId.trim()) db.admin.userId = newUserId.trim();
+      if (newName && newName.trim()) db.admin.name = newName.trim();
+      return {
+        admin: {
+          email: db.admin.email,
+          userId: db.admin.userId || 'elixiradmin',
+          name: db.admin.name,
+        },
+      };
+    });
   },
 
   async getAdminDashboard() {
