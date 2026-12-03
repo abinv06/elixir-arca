@@ -15,7 +15,7 @@ import ProductCard from '../components/ProductCard';
 import SeoHead from '../components/SeoHead';
 
 export default function HomePage() {
-  const { categories, products, activeCoupons, notify, loading } = useStore();
+  const { categories, products, activeCoupons, featuredReviews, notify, loading } = useStore();
 
   const soaps = products.filter((p) => p.categoryId === 'artisanal-soaps');
   const alchemy = products.filter(
@@ -353,33 +353,28 @@ export default function HomePage() {
                 aged and bottled in UV-protective obsidian packaging.
               </p>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                {[
-                  {
-                    quote:
-                      'Miracle Oil transformed my skin texture in a week. The gold dropper and dark glass feel truly couture.',
-                    author: 'Priya D. • Mumbai, India',
-                  },
-                  {
-                    quote:
-                      'Fast DHL delivery to London! The Sandalwood and Saffron soaps smell divine and never dry my skin.',
-                    author: 'Elena V. • London, UK',
-                  },
-                ].map((t) => (
-                  <div
-                    key={t.author}
-                    className="p-4 rounded-xl bg-[#131318] border border-white/10 space-y-2"
-                  >
-                    <div className="flex gap-0.5 text-[#d4af37]">
-                      {[1, 2, 3, 4, 5].map((s) => (
-                        <Star key={s} className="w-3.5 h-3.5 fill-[#d4af37]" />
-                      ))}
+              {featuredReviews.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                  {featuredReviews.slice(0, 2).map((rev) => (
+                    <div
+                      key={rev.id}
+                      className="p-4 rounded-xl bg-[#131318] border border-white/10 space-y-2"
+                    >
+                      <div className="flex gap-0.5 text-[#d4af37]">
+                        {Array.from({ length: rev.rating || 5 }).map((_, idx) => (
+                          <Star key={idx} className="w-3.5 h-3.5 fill-[#d4af37]" />
+                        ))}
+                      </div>
+                      <p className="text-xs text-[#e7e2d8] italic">
+                        &ldquo;{rev.comment}&rdquo;
+                      </p>
+                      <p className="text-[11px] text-[#a8a29e]">
+                        {rev.userName} • {rev.country || 'India'}
+                      </p>
                     </div>
-                    <p className="text-xs text-[#e7e2d8] italic">&ldquo;{t.quote}&rdquo;</p>
-                    <p className="text-[11px] text-[#a8a29e]">{t.author}</p>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>

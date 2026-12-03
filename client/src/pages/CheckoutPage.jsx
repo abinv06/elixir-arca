@@ -60,6 +60,7 @@ export default function CheckoutPage() {
   const [selectedGatewayId, setSelectedGatewayId] = useState('upi');
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [upiString, setUpiString] = useState('');
+  const [merchantUpiId, setMerchantUpiId] = useState('');
   const [pincodeStatus, setPincodeStatus] = useState(null);
   const [checkingPincode, setCheckingPincode] = useState(false);
   const [processingOrder, setProcessingOrder] = useState(false);
@@ -285,6 +286,7 @@ export default function CheckoutPage() {
 
         // Sandbox preview with UPI QR & Card modal
         setUpiString(res.upiString || '');
+        setMerchantUpiId(res.merchantUpiId || '');
         setProcessingOrder(false);
         setPaymentModalOpen(true);
       } catch (err) {
@@ -723,6 +725,7 @@ export default function CheckoutPage() {
         gateway={selectedGateway}
         totalDisplay={formatPrice(totalInr)}
         upiString={upiString}
+        merchantUpiId={merchantUpiId}
         onConfirmPayment={handleConfirmPayment}
         processing={processingOrder}
       />

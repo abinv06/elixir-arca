@@ -8,6 +8,7 @@ export function StoreProvider({ children }) {
   const [products, setProducts] = useState([]);
   const [currencies, setCurrencies] = useState([]);
   const [activeCoupons, setActiveCoupons] = useState([]);
+  const [featuredReviews, setFeaturedReviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState(null);
 
@@ -24,6 +25,7 @@ export function StoreProvider({ children }) {
       setCategories(metaRes.categories || []);
       setCurrencies(metaRes.currencies || []);
       setActiveCoupons(metaRes.activeCoupons || []);
+      setFeaturedReviews(metaRes.featuredReviews || []);
       setProducts(prodRes.products || []);
     } catch (err) {
       console.error('Failed to load store data:', err);
@@ -43,6 +45,7 @@ export function StoreProvider({ children }) {
         products,
         currencies,
         activeCoupons,
+        featuredReviews,
         loading,
         refreshStore,
         notify,

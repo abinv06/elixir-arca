@@ -131,6 +131,12 @@ export const repo = {
       .from('coupons')
       .select('code, description, discount_type, value, min_order_inr, active, expires_at')
       .eq('active', true);
+    const { data: revRows } = await supabasePublic
+      .from('product_reviews')
+      .select('*')
+      .gte('rating', 4)
+      .order('created_at', { ascending: false })
+      .limit(4);
 
     if (!catErr && !coupErr && cats) {
       const now = new Date();
@@ -146,6 +152,7 @@ export const repo = {
             value: Number(c.value),
             minOrderInr: Number(c.min_order_inr || 0),
           })),
+        featuredReviews: (revRows || []).map(mapReviewRow),
       };
     }
 
@@ -154,6 +161,7 @@ export const repo = {
       currencies: db.currencies,
       categories: [...db.categories].sort((a, b) => (a.displayOrder || 99) - (b.displayOrder || 99)),
       activeCoupons: db.coupons.filter((c) => c.active),
+      featuredReviews: [],
     };
   },
 
@@ -624,6 +632,80 @@ export const repo = {
     });
   },
 
+  async getCustomerCart(customerId) {
+    if (supabaseAdmin) {
+      const { data } = await supabaseAdmin
+        .from('customer_carts')
+        .select('items')
+        .eq('customer_id', customerId)
+        .maybeSingle();
+      return Array.isArray(data?.items) ? data.items : [];
+    }
+    return [];
+  },
+
+  async saveCustomerCart(customerId, items) {
+    const cleanItems = Array.isArray(items) ? items : [];
+    if (supabaseAdmin) {
+      const { error } = await supabaseAdmin.from('customer_carts').upsert({
+        customer_id: customerId,
+        items: cleanItems,
+        updated_at: new Date().toISOString(),
+      });
+      if (error) throw new Error(error.message);
+      return cleanItems;
+    }
+    return cleanItems;
+  },
+
+  async resetCustomerPassword({ userId, fullPhone, localDigits, newPassword }) {
+    const cleanId = String(userId || '').trim();
+    if (!cleanId || !newPassword || newPassword.length < 6) {
+      return { error: 'User ID and a new password (min 6 characters) are required.' };
+    }
+    const newHash = hashPassword(newPassword);
+
+    if (supabaseAdmin) {
+      const { data } = await supabaseAdmin
+        .from('customers')
+        .select('*')
+        .ilike('user_id', cleanId)
+        .maybeSingle();
+      if (!data) {
+        return { error: 'No account found with that User ID.' };
+      }
+      const storedDigits = String(data.phone || '').replace(/\D/g, '');
+      const enteredDigits = String(localDigits || '').replace(/\D/g, '');
+      const matchesPhone =
+        data.phone === fullPhone ||
+        (enteredDigits.length >= 6 && storedDigits.endsWith(enteredDigits));
+      if (!matchesPhone) {
+        return { error: 'Contact number does not match the registered User ID.' };
+      }
+
+      const { error } = await supabaseAdmin
+        .from('customers')
+        .update({ password_hash: newHash })
+        .eq('id', data.id);
+      if (error) return { error: error.message };
+      return { success: true };
+    }
+
+    return updateDB((db) => {
+      const found = db.users.find(
+        (u) => (u.userId || '').toLowerCase() === cleanId.toLowerCase()
+      );
+      if (!found) return { error: 'No account found with that User ID.' };
+      const storedDigits = String(found.phone || '').replace(/\D/g, '');
+      const enteredDigits = String(localDigits || '').replace(/\D/g, '');
+      if (found.phone !== fullPhone && !storedDigits.endsWith(enteredDigits)) {
+        return { error: 'Contact number does not match the registered User ID.' };
+      }
+      found.passwordHash = newHash;
+      return { success: true };
+    });
+  },
+
   // Orders & Returns
   async previewOrderSummary({ items, shippingAddress, couponCode }) {
     const isIndia = shippingAddress.country.trim().toLowerCase() === 'india';
@@ -688,13 +770,13 @@ export const repo = {
           .maybeSingle();
         if (!prod) return { error: `Product no longer available: ${item.productId}` };
         const qty = Math.max(1, Math.min(20, Number(item.quantity) || 1));
-        if (prod.stock < qty) {
+        const { data: remaining, error: stockErr } = await supabaseAdmin.rpc(
+          'reserve_product_stock',
+          { p_product_id: prod.id, p_qty: qty }
+        );
+        if (stockErr || remaining === null || remaining === undefined) {
           return { error: `Insufficient stock for ${prod.name} (${prod.stock} remaining).` };
         }
-        await supabaseAdmin
-          .from('products')
-          .update({ stock: prod.stock - qty })
-          .eq('id', prod.id);
 
         const lineTotal = Number(prod.price_inr) * qty;
         subtotalInr += lineTotal;

@@ -101,7 +101,7 @@ export default function Footer() {
               Global Payments Accepted
             </h4>
             <div className="flex flex-wrap gap-2 text-[11px]">
-              {['UPI / GPay / PhonePe', 'Razorpay India', 'Stripe Global', 'PayPal', 'Visa / Amex', 'COD (India)'].map(
+              {['UPI / GPay / PhonePe', 'Razorpay India', 'Stripe Global', 'Visa / RuPay / Amex', 'COD (India)'].map(
                 (gw) => (
                   <span
                     key={gw}

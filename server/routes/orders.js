@@ -39,23 +39,13 @@ const PAYMENT_GATEWAYS = [
     methods: ['Visa', 'Mastercard', 'Amex', 'Apple Pay', 'Google Pay'],
   },
   {
-    id: 'paypal',
-    name: 'PayPal Express',
-    provider: 'PayPal',
-    regions: ['INTL'],
-    currencies: ['INR'],
-    badge: 'Global • Billed in INR (₹)',
-    description: 'Fast international checkout using PayPal or linked global cards in INR.',
-    methods: ['PayPal Wallet', 'International Cards'],
-  },
-  {
     id: 'cod',
     name: 'Cash on Delivery (India)',
     provider: 'Elixir Arca Concierge COD',
     regions: ['IN'],
     currencies: ['INR'],
     badge: 'Pay at Doorstep',
-    description: 'Available across 24,000+ Indian pin codes for orders up to ₹10,000.',
+    description: 'Available across serviceable Indian pin codes for orders up to ₹10,000.',
     methods: ['Cash / Doorstep UPI'],
   },
 ];
@@ -71,6 +61,41 @@ function getStripeClient() {
   const secretKey = process.env.STRIPE_SECRET_KEY;
   if (!secretKey) return null;
   return new Stripe(secretKey);
+}
+
+function allowSandboxMode() {
+  return process.env.NODE_ENV !== 'production' || process.env.ALLOW_SANDBOX_PAYMENTS === 'true';
+}
+
+export async function refundGatewayPayment(order) {
+  if (!order || order.paymentStatus !== 'Paid' || !order.transactionId) {
+    return null;
+  }
+
+  if (
+    (order.paymentMethodId === 'razorpay' || order.paymentMethodId === 'upi') &&
+    order.transactionId.startsWith('pay_')
+  ) {
+    const rzp = getRazorpayClient();
+    if (rzp) {
+      const refund = await rzp.client.payments.refund(order.transactionId, {
+        amount: Math.round(Number(order.totalInr) * 100),
+      });
+      return `Razorpay Refund ID: ${refund.id}`;
+    }
+  }
+
+  if (order.paymentMethodId === 'stripe' && order.transactionId.startsWith('pi_')) {
+    const stripe = getStripeClient();
+    if (stripe) {
+      const refund = await stripe.refunds.create({
+        payment_intent: order.transactionId,
+      });
+      return `Stripe Refund ID: ${refund.id}`;
+    }
+  }
+
+  return null;
 }
 
 function validateOrderPayload(items, shippingAddress, paymentMethodId) {
@@ -108,6 +133,7 @@ router.get('/gateways', (req, res) => {
       razorpay: Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET),
       stripe: Boolean(process.env.STRIPE_SECRET_KEY),
     },
+    sandboxEnabled: allowSandboxMode(),
   });
 });
 
@@ -125,12 +151,21 @@ router.post('/razorpay/create-order', requireUser, async (req, res) => {
     const rzp = getRazorpayClient();
 
     if (!rzp) {
+      if (!allowSandboxMode()) {
+        return res.status(503).json({
+          error: 'Online UPI/Card payments require RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in server environment.',
+        });
+      }
+      const merchantUpi = process.env.MERCHANT_UPI_ID || '';
       return res.json({
         mode: 'sandbox',
         currency: 'INR',
         amount: amountPaise,
         totalInr: summary.totalInr,
-        upiString: `upi://pay?pa=elixirarca@icici&pn=Elixir%20Arca&am=${summary.totalInr.toFixed(2)}&cu=INR&tn=Elixir%20Arca%20Rituals`,
+        merchantUpiId: merchantUpi,
+        upiString: merchantUpi
+          ? `upi://pay?pa=${encodeURIComponent(merchantUpi)}&pn=Elixir%20Arca&am=${summary.totalInr.toFixed(2)}&cu=INR`
+          : '',
       });
     }
 
@@ -222,6 +257,11 @@ router.post('/stripe/create-session', requireUser, async (req, res) => {
 
     const stripe = getStripeClient();
     if (!stripe) {
+      if (!allowSandboxMode()) {
+        return res.status(503).json({
+          error: 'Stripe checkout requires STRIPE_SECRET_KEY in server environment.',
+        });
+      }
       return res.json({
         mode: 'sandbox',
         currency: 'INR',
@@ -297,12 +337,18 @@ router.post('/stripe/verify', requireUser, async (req, res) => {
   }
 });
 
-// Standard / Sandbox / COD order endpoint
+// COD order endpoint (and local sandbox fallback when ALLOW_SANDBOX_PAYMENTS=true / non-production)
 router.post('/', requireUser, async (req, res) => {
   try {
     const { items, shippingAddress, couponCode, paymentMethodId, paymentDetails = {} } = req.body || {};
     const check = validateOrderPayload(items, shippingAddress, paymentMethodId);
     if (check.error) return res.status(400).json({ error: check.error });
+
+    if (paymentMethodId !== 'cod' && !allowSandboxMode()) {
+      return res.status(400).json({
+        error: 'Online payments must complete verified Razorpay or Stripe gateway authorization.',
+      });
+    }
 
     const result = await repo.createOrder({
       user: req.user,

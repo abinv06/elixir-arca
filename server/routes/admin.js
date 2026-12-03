@@ -5,8 +5,10 @@ import path from 'path';
 import multer from 'multer';
 import { fileURLToPath } from 'url';
 import { repo } from '../repo.js';
+import { supabaseAdmin } from '../supabase.js';
 import { signToken, requireAdmin } from '../middleware/auth.js';
 import { bookIndiaShipment, getConfiguredIndiaPartner } from '../services/shipping.js';
+import { refundGatewayPayment } from './orders.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -16,18 +18,10 @@ if (!fs.existsSync(UPLOAD_DIR)) {
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 }
 
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, UPLOAD_DIR),
-  filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname) || '.jpg';
-    cb(null, `ea-${Date.now()}-${crypto.randomBytes(4).toString('hex')}${ext}`);
-  },
-});
-
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif']);
 
 const upload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     if (ALLOWED_MIME_TYPES.has(file.mimetype)) {
@@ -79,9 +73,38 @@ router.get('/dashboard', requireAdmin, async (_req, res) => {
   }
 });
 
-router.post('/upload', requireAdmin, upload.array('images', 8), (req, res) => {
-  const urls = (req.files || []).map((f) => `/uploads/${f.filename}`);
-  res.json({ urls });
+router.post('/upload', requireAdmin, upload.array('images', 8), async (req, res) => {
+  try {
+    const files = req.files || [];
+    if (files.length === 0) return res.json({ urls: [] });
+
+    const urls = [];
+    for (const file of files) {
+      const ext = path.extname(file.originalname) || '.jpg';
+      const filename = `ea-${Date.now()}-${crypto.randomBytes(4).toString('hex')}${ext}`;
+
+      if (supabaseAdmin) {
+        const { error } = await supabaseAdmin.storage
+          .from('product-images')
+          .upload(filename, file.buffer, {
+            contentType: file.mimetype,
+            upsert: false,
+          });
+        if (error) throw new Error(`Supabase Storage upload failed: ${error.message}`);
+        const { data: pub } = supabaseAdmin.storage
+          .from('product-images')
+          .getPublicUrl(filename);
+        urls.push(pub.publicUrl);
+      } else {
+        fs.writeFileSync(path.join(UPLOAD_DIR, filename), file.buffer);
+        urls.push(`/uploads/${filename}`);
+      }
+    }
+
+    res.json({ urls });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 router.get('/products', requireAdmin, async (_req, res) => {
@@ -221,7 +244,21 @@ router.put('/orders/:id/return', requireAdmin, async (req, res) => {
     if (!validReturnStatuses.includes(status)) {
       return res.status(400).json({ error: 'Invalid return status.' });
     }
-    const order = await repo.adminUpdateReturnStatus(req.params.id, { status, adminNote });
+    let finalNote = adminNote || '';
+    if (status === 'Refunded') {
+      const orders = await repo.adminGetOrders({});
+      const targetOrder = orders.find((o) => o.id === req.params.id);
+      if (targetOrder) {
+        const gatewayRefundRef = await refundGatewayPayment(targetOrder);
+        if (gatewayRefundRef) {
+          finalNote = finalNote ? `${finalNote} (${gatewayRefundRef})` : gatewayRefundRef;
+        }
+      }
+    }
+    const order = await repo.adminUpdateReturnStatus(req.params.id, {
+      status,
+      adminNote: finalNote,
+    });
     if (!order) return res.status(404).json({ error: 'Order or return request not found.' });
     res.json({ order });
   } catch (err) {

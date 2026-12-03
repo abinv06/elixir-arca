@@ -20,6 +20,7 @@ import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useStore } from '../context/StoreContext';
 import SeoHead from '../components/SeoHead';
+import PasswordInput from '../components/PasswordInput';
 
 const EMPTY_PRODUCT = {
   name: '',
@@ -447,13 +448,11 @@ export default function AdminPage() {
 
             <div>
               <label className="block text-xs text-[#a8a29e] mb-1">Password</label>
-              <input
-                type="password"
+              <PasswordInput
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter password"
-                className="w-full rounded-xl bg-[#18181e] border border-white/15 px-3.5 py-2.5 text-sm text-[#f5f0e6] focus:outline-none focus:border-[#d4af37]"
               />
             </div>
 
@@ -1028,15 +1027,13 @@ export default function AdminPage() {
               <div className="pt-3 border-t border-white/10 space-y-3 text-xs">
                 <div>
                   <label className="block text-[#a8a29e] mb-1">Current Password *</label>
-                  <input
-                    type="password"
+                  <PasswordInput
                     required
                     value={accountForm.currentPassword}
                     onChange={(e) =>
                       setAccountForm({ ...accountForm, currentPassword: e.target.value })
                     }
                     placeholder="Enter current password to confirm changes"
-                    className="w-full rounded-xl bg-[#18181e] border border-white/15 px-3 py-2.5 text-sm text-[#f5f0e6] focus:outline-none focus:border-[#d4af37]"
                   />
                 </div>
 
@@ -1045,27 +1042,23 @@ export default function AdminPage() {
                     <label className="block text-[#a8a29e] mb-1">
                       New Password (min 8 chars)
                     </label>
-                    <input
-                      type="password"
+                    <PasswordInput
                       minLength={8}
                       value={accountForm.newPassword}
                       onChange={(e) =>
                         setAccountForm({ ...accountForm, newPassword: e.target.value })
                       }
                       placeholder="Leave blank to keep current"
-                      className="w-full rounded-xl bg-[#18181e] border border-white/15 px-3 py-2.5 text-sm text-[#f5f0e6] focus:outline-none focus:border-[#d4af37]"
                     />
                   </div>
                   <div>
                     <label className="block text-[#a8a29e] mb-1">Confirm New Password</label>
-                    <input
-                      type="password"
+                    <PasswordInput
                       value={accountForm.confirmPassword}
                       onChange={(e) =>
                         setAccountForm({ ...accountForm, confirmPassword: e.target.value })
                       }
                       placeholder="Re-enter new password"
-                      className="w-full rounded-xl bg-[#18181e] border border-white/15 px-3 py-2.5 text-sm text-[#f5f0e6] focus:outline-none focus:border-[#d4af37]"
                     />
                   </div>
                 </div>

@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { X, User, Lock, Smartphone, MapPin, CheckCircle2, UserPlus } from 'lucide-react';
+import { X, User, Lock, Smartphone, MapPin, CheckCircle2, UserPlus, KeyRound } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useStore } from '../context/StoreContext';
+import PasswordInput from './PasswordInput';
 
 const COUNTRY_CODES = [
   { code: '+91', label: '🇮🇳 +91 (India)' },
@@ -32,13 +33,22 @@ export default function AuthModal() {
   const { authModalOpen, setAuthModalOpen, loginUser } = useAuth();
   const { notify } = useStore();
 
-  const [mode, setMode] = useState('login'); // 'login' | 'register'
+  const [mode, setMode] = useState('login'); // 'login' | 'register' | 'forgot'
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   // Login form
   const [loginId, setLoginId] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+
+  // Forgot Password form
+  const [forgot, setForgot] = useState({
+    userId: '',
+    countryCode: '+91',
+    phone: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
 
   // Create Account form
   const [reg, setReg] = useState({
@@ -68,6 +78,39 @@ export default function AuthModal() {
       notify(`Welcome back, ${res.user.name}!`);
       setLoginId('');
       setLoginPassword('');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async (e) => {
+    e.preventDefault();
+    setError('');
+    if (forgot.newPassword !== forgot.confirmPassword) {
+      setError('New password and confirm password do not match.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await api.forgotPassword({
+        userId: forgot.userId,
+        countryCode: forgot.countryCode,
+        phone: forgot.phone,
+        newPassword: forgot.newPassword,
+      });
+      notify(res.message || 'Password updated! Please sign in.');
+      setLoginId(forgot.userId);
+      setLoginPassword('');
+      setForgot({
+        userId: '',
+        countryCode: '+91',
+        phone: '',
+        newPassword: '',
+        confirmPassword: '',
+      });
+      setMode('login');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -146,42 +189,50 @@ export default function AuthModal() {
             ELIXIR ARCA • BOTANICAL RITUALS
           </p>
           <h2 className="font-serif-luxury text-3xl font-semibold gold-gradient-text">
-            {mode === 'login' ? 'Patron Sign In' : 'Create Your Account'}
+            {mode === 'login'
+              ? 'Patron Sign In'
+              : mode === 'register'
+              ? 'Create Your Account'
+              : 'Reset Password'}
           </h2>
           <p className="text-xs text-[#a8a29e] mt-1">
             {mode === 'login'
               ? 'Sign in with your User ID and Password'
-              : 'Save your name, delivery contact & shipping address for faster checkout'}
+              : mode === 'register'
+              ? 'Save your name, delivery contact & shipping address for faster checkout'
+              : 'Verify your User ID and registered delivery contact number to set a new password'}
           </p>
         </div>
 
         {/* Mode Switcher Tabs */}
-        <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#18181e] border border-white/10 mb-5 text-xs">
-          <button
-            type="button"
-            onClick={() => {
-              setMode('login');
-              setError('');
-            }}
-            className={`py-2.5 rounded-lg font-medium transition ${
-              mode === 'login' ? 'gold-btn' : 'text-[#a8a29e] hover:text-white'
-            }`}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode('register');
-              setError('');
-            }}
-            className={`py-2.5 rounded-lg font-medium transition ${
-              mode === 'register' ? 'gold-btn' : 'text-[#a8a29e] hover:text-white'
-            }`}
-          >
-            Create Account
-          </button>
-        </div>
+        {mode !== 'forgot' && (
+          <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#18181e] border border-white/10 mb-5 text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setError('');
+              }}
+              className={`py-2.5 rounded-lg font-medium transition ${
+                mode === 'login' ? 'gold-btn' : 'text-[#a8a29e] hover:text-white'
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('register');
+                setError('');
+              }}
+              className={`py-2.5 rounded-lg font-medium transition ${
+                mode === 'register' ? 'gold-btn' : 'text-[#a8a29e] hover:text-white'
+              }`}
+            >
+              Create Account
+            </button>
+          </div>
+        )}
 
         {error && (
           <div className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">
@@ -189,7 +240,7 @@ export default function AuthModal() {
           </div>
         )}
 
-        {mode === 'login' ? (
+        {mode === 'login' && (
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
               <label className="block text-xs text-[#a8a29e] mb-1.5">User ID *</label>
@@ -207,18 +258,26 @@ export default function AuthModal() {
             </div>
 
             <div>
-              <label className="block text-xs text-[#a8a29e] mb-1.5">Password *</label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-[#d4af37] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="password"
-                  required
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  className="w-full rounded-xl bg-[#18181e] border border-white/15 pl-10 pr-4 py-2.5 text-sm text-[#f5f0e6] focus:outline-none focus:border-[#d4af37]"
-                />
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs text-[#a8a29e]">Password *</label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('forgot');
+                    setError('');
+                  }}
+                  className="text-xs text-[#e5c98b] hover:underline"
+                >
+                  Forgot Password?
+                </button>
               </div>
+              <PasswordInput
+                required
+                leftIcon={Lock}
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                placeholder="Enter your password"
+              />
             </div>
 
             <button
@@ -244,7 +303,105 @@ export default function AuthModal() {
               </button>
             </p>
           </form>
-        ) : (
+        )}
+
+        {mode === 'forgot' && (
+          <form onSubmit={handleForgotPassword} className="space-y-4">
+            <div>
+              <label className="block text-xs text-[#a8a29e] mb-1.5">Your User ID *</label>
+              <div className="relative">
+                <User className="w-4 h-4 text-[#d4af37] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  required
+                  value={forgot.userId}
+                  onChange={(e) => setForgot({ ...forgot, userId: e.target.value })}
+                  placeholder="Enter your User ID"
+                  className="w-full rounded-xl bg-[#18181e] border border-white/15 pl-10 pr-4 py-2.5 text-sm text-[#f5f0e6] focus:outline-none focus:border-[#d4af37]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs text-[#a8a29e] mb-1.5">
+                Registered Contact No. *
+              </label>
+              <div className="flex gap-1.5">
+                <select
+                  value={forgot.countryCode}
+                  onChange={(e) => setForgot({ ...forgot, countryCode: e.target.value })}
+                  className="w-24 rounded-xl bg-[#18181e] border border-white/15 px-2 py-2.5 text-xs text-[#f5f0e6] focus:outline-none focus:border-[#d4af37]"
+                >
+                  {COUNTRY_CODES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.code}
+                    </option>
+                  ))}
+                </select>
+                <div className="relative flex-1">
+                  <Smartphone className="w-3.5 h-3.5 text-[#d4af37] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="tel"
+                    required
+                    value={forgot.phone}
+                    onChange={(e) => setForgot({ ...forgot, phone: e.target.value })}
+                    placeholder="Registered phone number"
+                    className="w-full rounded-xl bg-[#18181e] border border-white/15 pl-8 pr-3 py-2.5 text-sm text-[#f5f0e6] focus:outline-none focus:border-[#d4af37]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs text-[#a8a29e] mb-1.5">
+                New Password (min 6 chars) *
+              </label>
+              <PasswordInput
+                required
+                minLength={6}
+                leftIcon={KeyRound}
+                value={forgot.newPassword}
+                onChange={(e) => setForgot({ ...forgot, newPassword: e.target.value })}
+                placeholder="Enter new password"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs text-[#a8a29e] mb-1.5">
+                Confirm New Password *
+              </label>
+              <PasswordInput
+                required
+                minLength={6}
+                leftIcon={KeyRound}
+                value={forgot.confirmPassword}
+                onChange={(e) => setForgot({ ...forgot, confirmPassword: e.target.value })}
+                placeholder="Re-enter new password"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-3 rounded-xl gold-btn text-sm"
+            >
+              {loading ? 'Updating Password...' : 'Reset Password'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setError('');
+              }}
+              className="w-full text-center text-xs text-[#a8a29e] hover:text-[#d4af37]"
+            >
+              ← Back to Sign In
+            </button>
+          </form>
+        )}
+
+        {mode === 'register' && (
           <form onSubmit={handleRegister} className="space-y-3.5 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -274,26 +431,22 @@ export default function AuthModal() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-[#a8a29e] mb-1">Password (min 6 chars) *</label>
-                <input
-                  type="password"
+                <PasswordInput
                   required
                   minLength={6}
                   value={reg.password}
                   onChange={(e) => setReg({ ...reg, password: e.target.value })}
                   placeholder="Create password"
-                  className="w-full rounded-xl bg-[#18181e] border border-white/15 px-3.5 py-2.5 text-sm text-[#f5f0e6] focus:outline-none focus:border-[#d4af37]"
                 />
               </div>
               <div>
                 <label className="block text-[#a8a29e] mb-1">Confirm Password *</label>
-                <input
-                  type="password"
+                <PasswordInput
                   required
                   minLength={6}
                   value={reg.confirmPassword}
                   onChange={(e) => setReg({ ...reg, confirmPassword: e.target.value })}
                   placeholder="Re-enter password"
-                  className="w-full rounded-xl bg-[#18181e] border border-white/15 px-3.5 py-2.5 text-sm text-[#f5f0e6] focus:outline-none focus:border-[#d4af37]"
                 />
               </div>
             </div>

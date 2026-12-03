@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   CreditCard,
   Smartphone,
-  Globe,
   Banknote,
   QrCode,
   Copy,
@@ -17,16 +16,16 @@ export default function PaymentModal({
   gateway,
   totalDisplay,
   upiString,
+  merchantUpiId,
   onConfirmPayment,
   processing,
 }) {
-  const [upiId, setUpiId] = useState('patron@okicici');
-  const [upiTab, setUpiTab] = useState('qr');
+  const [upiId, setUpiId] = useState('');
+  const [upiTab, setUpiTab] = useState(merchantUpiId ? 'qr' : 'vpa');
   const [cardHolder, setCardHolder] = useState('');
-  const [cardNumber, setCardNumber] = useState('4242 4242 4242 4242');
-  const [cardExpiry, setCardExpiry] = useState('09/29');
-  const [cardCvc, setCardCvc] = useState('842');
-  const [paypalEmail, setPaypalEmail] = useState('patron@example.com');
+  const [cardNumber, setCardNumber] = useState('');
+  const [cardExpiry, setCardExpiry] = useState('');
+  const [cardCvc, setCardCvc] = useState('');
   const [copiedUpi, setCopiedUpi] = useState(false);
 
   if (!open || !gateway) return null;
@@ -34,18 +33,20 @@ export default function PaymentModal({
   const handleConfirm = (e) => {
     e.preventDefault();
     let hint = gateway.name;
-    if (gateway.id === 'upi') hint = upiTab === 'qr' ? 'UPI QR Scan (elixirarca@icici)' : `UPI ID: ${upiId}`;
+    if (gateway.id === 'upi') {
+      hint = upiTab === 'qr' && merchantUpiId ? `UPI QR (${merchantUpiId})` : `UPI ID: ${upiId}`;
+    }
     if (gateway.id === 'stripe' || gateway.id === 'razorpay') {
       const digits = cardNumber.replace(/\s+/g, '');
       hint = `Card ending ${digits.slice(-4)}`;
     }
-    if (gateway.id === 'paypal') hint = `PayPal: ${paypalEmail}`;
     if (gateway.id === 'cod') hint = 'Doorstep Cash / UPI';
     onConfirmPayment({ hint });
   };
 
   const copyMerchantUpi = () => {
-    navigator.clipboard?.writeText('elixirarca@icici');
+    if (!merchantUpiId) return;
+    navigator.clipboard?.writeText(merchantUpiId);
     setCopiedUpi(true);
     setTimeout(() => setCopiedUpi(false), 2000);
   };
@@ -81,28 +82,30 @@ export default function PaymentModal({
 
           {gateway.id === 'upi' && (
             <div className="space-y-3.5">
-              <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#18181e] border border-white/10 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setUpiTab('qr')}
-                  className={`py-2 rounded-lg font-medium flex items-center justify-center gap-1.5 transition ${
-                    upiTab === 'qr' ? 'gold-btn' : 'text-[#a8a29e] hover:text-white'
-                  }`}
-                >
-                  <QrCode className="w-3.5 h-3.5" /> Scan UPI QR
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setUpiTab('vpa')}
-                  className={`py-2 rounded-lg font-medium flex items-center justify-center gap-1.5 transition ${
-                    upiTab === 'vpa' ? 'gold-btn' : 'text-[#a8a29e] hover:text-white'
-                  }`}
-                >
-                  <Smartphone className="w-3.5 h-3.5" /> Enter UPI ID
-                </button>
-              </div>
+              {merchantUpiId && (
+                <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#18181e] border border-white/10 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setUpiTab('qr')}
+                    className={`py-2 rounded-lg font-medium flex items-center justify-center gap-1.5 transition ${
+                      upiTab === 'qr' ? 'gold-btn' : 'text-[#a8a29e] hover:text-white'
+                    }`}
+                  >
+                    <QrCode className="w-3.5 h-3.5" /> Scan UPI QR
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setUpiTab('vpa')}
+                    className={`py-2 rounded-lg font-medium flex items-center justify-center gap-1.5 transition ${
+                      upiTab === 'vpa' ? 'gold-btn' : 'text-[#a8a29e] hover:text-white'
+                    }`}
+                  >
+                    <Smartphone className="w-3.5 h-3.5" /> Enter UPI ID
+                  </button>
+                </div>
+              )}
 
-              {upiTab === 'qr' ? (
+              {upiTab === 'qr' && merchantUpiId ? (
                 <div className="p-4 rounded-xl bg-[#16161c] border border-[#d4af37]/25 text-center space-y-3">
                   <div className="w-36 h-36 mx-auto rounded-xl bg-white p-2.5 flex items-center justify-center">
                     <svg viewBox="0 0 100 100" className="w-full h-full text-[#09090b]">
@@ -119,7 +122,7 @@ export default function PaymentModal({
                     </svg>
                   </div>
                   <div className="flex items-center justify-center gap-2 text-xs">
-                    <span className="font-mono text-[#e5c98b]">elixirarca@icici</span>
+                    <span className="font-mono text-[#e5c98b]">{merchantUpiId}</span>
                     <button
                       type="button"
                       onClick={copyMerchantUpi}
@@ -129,28 +132,13 @@ export default function PaymentModal({
                     </button>
                   </div>
                   {upiString && (
-                    <a
-                      href={upiString}
-                      className="inline-block text-[11px] text-[#d4af37] underline"
-                    >
+                    <a href={upiString} className="inline-block text-[11px] text-[#d4af37] underline">
                       Open in GPay / PhonePe / Paytm App →
                     </a>
                   )}
                 </div>
               ) : (
                 <div className="space-y-3">
-                  <div className="grid grid-cols-4 gap-2 text-[11px]">
-                    {['GPay', 'PhonePe', 'Paytm', 'BHIM'].map((app) => (
-                      <button
-                        key={app}
-                        type="button"
-                        onClick={() => setUpiId(`patron@${app.toLowerCase()}`)}
-                        className="py-2 rounded-lg bg-[#191920] border border-[#d4af37]/25 text-[#f5f0e6] hover:border-[#d4af37]"
-                      >
-                        {app}
-                      </button>
-                    ))}
-                  </div>
                   <div>
                     <label className="block text-xs text-[#a8a29e] mb-1">Enter Your UPI ID / VPA</label>
                     <input
@@ -185,7 +173,7 @@ export default function PaymentModal({
                   required
                   value={cardHolder}
                   onChange={(e) => setCardHolder(e.target.value)}
-                  placeholder="Ananya Sharma"
+                  placeholder="Cardholder Name"
                   className="w-full rounded-xl bg-[#18181e] border border-white/15 px-3.5 py-2.5 text-sm text-[#f5f0e6] focus:outline-none focus:border-[#d4af37]"
                 />
               </div>
@@ -196,6 +184,7 @@ export default function PaymentModal({
                   required
                   value={cardNumber}
                   onChange={(e) => setCardNumber(e.target.value)}
+                  placeholder="•••• •••• •••• ••••"
                   className="w-full rounded-xl bg-[#18181e] border border-white/15 px-3.5 py-2.5 text-sm font-mono text-[#f5f0e6] focus:outline-none focus:border-[#d4af37]"
                 />
               </div>
@@ -207,6 +196,7 @@ export default function PaymentModal({
                     required
                     value={cardExpiry}
                     onChange={(e) => setCardExpiry(e.target.value)}
+                    placeholder="MM/YY"
                     className="w-full rounded-xl bg-[#18181e] border border-white/15 px-3.5 py-2.5 text-sm text-[#f5f0e6] focus:outline-none focus:border-[#d4af37]"
                   />
                 </div>
@@ -218,28 +208,10 @@ export default function PaymentModal({
                     maxLength={4}
                     value={cardCvc}
                     onChange={(e) => setCardCvc(e.target.value)}
+                    placeholder="•••"
                     className="w-full rounded-xl bg-[#18181e] border border-white/15 px-3.5 py-2.5 text-sm text-[#f5f0e6] focus:outline-none focus:border-[#d4af37]"
                   />
                 </div>
-              </div>
-            </div>
-          )}
-
-          {gateway.id === 'paypal' && (
-            <div className="space-y-3">
-              <div className="flex items-center gap-2 text-xs text-[#e5c98b]">
-                <Globe className="w-4 h-4" />
-                <span>Authorize PayPal Express Global Checkout</span>
-              </div>
-              <div>
-                <label className="block text-xs text-[#a8a29e] mb-1">PayPal Account Email</label>
-                <input
-                  type="email"
-                  required
-                  value={paypalEmail}
-                  onChange={(e) => setPaypalEmail(e.target.value)}
-                  className="w-full rounded-xl bg-[#18181e] border border-white/15 px-3.5 py-2.5 text-sm text-[#f5f0e6] focus:outline-none focus:border-[#d4af37]"
-                />
               </div>
             </div>
           )}

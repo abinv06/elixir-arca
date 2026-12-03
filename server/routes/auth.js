@@ -104,6 +104,34 @@ router.post('/login', async (req, res) => {
   }
 });
 
+// Forgot Password: verify User ID + registered Delivery Contact No. and set new password
+router.post('/forgot-password', async (req, res) => {
+  try {
+    const { userId, countryCode = '+91', phone, newPassword } = req.body || {};
+    const { digits, fullPhone } = normalizePhone(countryCode, phone);
+    if (!userId || digits.length < 6 || !newPassword) {
+      return res.status(400).json({
+        error: 'User ID, registered contact number, and new password are required.',
+      });
+    }
+    const result = await repo.resetCustomerPassword({
+      userId,
+      fullPhone,
+      localDigits: digits,
+      newPassword,
+    });
+    if (result.error) {
+      return res.status(400).json({ error: result.error });
+    }
+    res.json({
+      success: true,
+      message: 'Password reset successfully. You can now sign in with your new password.',
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 router.get('/me', requireUser, async (req, res) => {
   try {
     const user = await repo.getCustomerById(req.user.id);
@@ -119,6 +147,25 @@ router.put('/profile', requireUser, async (req, res) => {
     const updated = await repo.updateCustomerProfile(req.user.id, req.body || {});
     if (!updated) return res.status(404).json({ error: 'User not found' });
     res.json({ user: updated });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Persistent shopping cart synced with Supabase
+router.get('/cart', requireUser, async (req, res) => {
+  try {
+    const items = await repo.getCustomerCart(req.user.id);
+    res.json({ items });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.put('/cart', requireUser, async (req, res) => {
+  try {
+    const items = await repo.saveCustomerCart(req.user.id, req.body?.items || []);
+    res.json({ items });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

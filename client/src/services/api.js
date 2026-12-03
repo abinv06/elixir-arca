@@ -38,8 +38,11 @@ export const api = {
   // Auth (User ID + Password & Registration)
   registerUser: (body) => request('/auth/register', { method: 'POST', body }),
   loginUserAccount: (body) => request('/auth/login', { method: 'POST', body }),
+  forgotPassword: (body) => request('/auth/forgot-password', { method: 'POST', body }),
   getProfile: (token) => request('/auth/me', { token }),
   updateProfile: (body, token) => request('/auth/profile', { method: 'PUT', body, token }),
+  getCart: (token) => request('/auth/cart', { token }),
+  saveCart: (items, token) => request('/auth/cart', { method: 'PUT', body: { items }, token }),
 
   // Coupons & Gateways & Orders & Shipping
   validateCoupon: (body) => request('/coupons/validate', { method: 'POST', body }),
