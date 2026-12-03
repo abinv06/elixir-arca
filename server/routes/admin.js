@@ -6,6 +6,7 @@ import multer from 'multer';
 import { fileURLToPath } from 'url';
 import { repo } from '../repo.js';
 import { signToken, requireAdmin } from '../middleware/auth.js';
+import { bookIndiaShipment, getConfiguredIndiaPartner } from '../services/shipping.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -161,9 +162,28 @@ router.delete('/categories/:id', requireAdmin, async (req, res) => {
 router.get('/orders', requireAdmin, async (req, res) => {
   try {
     const orders = await repo.adminGetOrders(req.query);
-    res.json({ orders });
+    res.json({ orders, shippingPartner: getConfiguredIndiaPartner() || 'manual' });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/orders/:id/book-india-shipment', requireAdmin, async (req, res) => {
+  try {
+    const orders = await repo.adminGetOrders({});
+    const order = orders.find((o) => o.id === req.params.id);
+    if (!order) return res.status(404).json({ error: 'Order not found.' });
+
+    const booking = await bookIndiaShipment(order);
+    const updated = await repo.adminUpdateOrderStatus(order.id, {
+      orderStatus: 'Shipped',
+      trackingNumber: booking.trackingNumber,
+      courier: booking.courier,
+      note: booking.note,
+    });
+    res.json({ order: updated, booking });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
   }
 });
 

@@ -94,6 +94,8 @@ export default function AdminPage() {
 
   // Order / Return update modal
   const [editingOrder, setEditingOrder] = useState(null);
+  const [shippingPartner, setShippingPartner] = useState('manual');
+  const [bookingShipment, setBookingShipment] = useState(false);
   const [orderStatusForm, setOrderStatusForm] = useState({
     orderStatus: 'Confirmed',
     trackingNumber: '',
@@ -119,6 +121,7 @@ export default function AdminPage() {
       setProducts(prodRes.products || []);
       setCategories(prodRes.categories || []);
       setOrders(ordRes.orders || []);
+      setShippingPartner(ordRes.shippingPartner || 'manual');
       setCoupons(coupRes.coupons || []);
       setContacts(contRes.contacts || []);
     } catch (err) {
@@ -310,6 +313,27 @@ export default function AdminPage() {
         status: ord.returnRequest.status,
         adminNote: ord.returnRequest.adminNote || '',
       });
+    }
+  };
+
+  const handleBookIndiaShipment = async () => {
+    if (!editingOrder) return;
+    setBookingShipment(true);
+    try {
+      const res = await api.adminBookIndiaShipment(editingOrder.id, adminToken);
+      setEditingOrder(res.order);
+      setOrderStatusForm((prev) => ({
+        ...prev,
+        orderStatus: res.order.orderStatus,
+        trackingNumber: res.order.trackingNumber || '',
+        courier: res.order.courier || '',
+      }));
+      notify(`Booked via ${res.booking.partner}! AWB: ${res.booking.trackingNumber}`);
+      await fetchAllAdminData();
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setBookingShipment(false);
     }
   };
 
@@ -1347,6 +1371,32 @@ export default function AdminPage() {
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {/* India Delivery Partner 1-Click Booking */}
+            {editingOrder.shippingAddress?.country?.trim().toLowerCase() === 'india' && (
+              <div className="p-3.5 rounded-xl bg-[#161510] border border-[#d4af37]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div>
+                  <p className="text-[#e5c98b] font-semibold">
+                    India Delivery Partner ({shippingPartner === 'manual' ? 'Add Shiprocket / Delhivery keys in .env' : shippingPartner.toUpperCase()})
+                  </p>
+                  <p className="text-[#a8a29e] mt-0.5">
+                    Auto-create courier shipment, assign AWB tracking &amp; mark Shipped.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={bookingShipment || Boolean(editingOrder.trackingNumber)}
+                  onClick={handleBookIndiaShipment}
+                  className="px-3.5 py-2 rounded-xl gold-btn text-xs shrink-0"
+                >
+                  {bookingShipment
+                    ? 'Booking...'
+                    : editingOrder.trackingNumber
+                    ? 'AWB Assigned'
+                    : 'Book India Courier'}
+                </button>
+              </div>
+            )}
 
             {/* Order Status Form */}
             <form onSubmit={handleSaveOrderStatus} className="space-y-3 text-xs">

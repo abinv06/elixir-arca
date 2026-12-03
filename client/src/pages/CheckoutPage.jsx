@@ -60,6 +60,8 @@ export default function CheckoutPage() {
   const [selectedGatewayId, setSelectedGatewayId] = useState('upi');
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [upiString, setUpiString] = useState('');
+  const [pincodeStatus, setPincodeStatus] = useState(null);
+  const [checkingPincode, setCheckingPincode] = useState(false);
   const [processingOrder, setProcessingOrder] = useState(false);
   const [searchParams] = useSearchParams();
 
@@ -83,6 +85,31 @@ export default function CheckoutPage() {
 
   const isIndia = address.country.trim().toLowerCase() === 'india';
   const region = isIndia ? 'IN' : 'INTL';
+
+  // Auto-check 6-digit Indian PIN code serviceability
+  useEffect(() => {
+    const pin = String(address.postalCode || '').trim();
+    if (!isIndia || !/^[1-9][0-9]{5}$/.test(pin)) {
+      setPincodeStatus(null);
+      return;
+    }
+    let cancelled = false;
+    setCheckingPincode(true);
+    api
+      .checkIndiaPincode(pin, selectedGatewayId === 'cod')
+      .then((res) => {
+        if (!cancelled) setPincodeStatus({ ok: true, ...res });
+      })
+      .catch((err) => {
+        if (!cancelled) setPincodeStatus({ ok: false, error: err.message });
+      })
+      .finally(() => {
+        if (!cancelled) setCheckingPincode(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [address.postalCode, isIndia, selectedGatewayId]);
 
   // Handle return from live Stripe Hosted Checkout
   useEffect(() => {
@@ -480,6 +507,22 @@ export default function CheckoutPage() {
                     onChange={(e) => setAddress({ ...address, postalCode: e.target.value })}
                     className="w-full rounded-xl bg-[#18181e] border border-white/15 px-3.5 py-2.5 text-sm text-[#f5f0e6] focus:outline-none focus:border-[#d4af37]"
                   />
+                  {isIndia && checkingPincode && (
+                    <p className="text-[11px] text-[#a8a29e] mt-1">Checking India delivery ETA...</p>
+                  )}
+                  {isIndia && pincodeStatus && (
+                    <p
+                      className={`text-[11px] mt-1 ${
+                        pincodeStatus.ok ? 'text-emerald-400' : 'text-rose-400'
+                      }`}
+                    >
+                      {pincodeStatus.ok
+                        ? `✓ ${pincodeStatus.courierName} • Est. ${pincodeStatus.estimatedDays} days${
+                            pincodeStatus.codAvailable ? ' • COD Available' : ''
+                          }`
+                        : pincodeStatus.error}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>

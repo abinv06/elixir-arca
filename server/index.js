@@ -21,6 +21,7 @@ const { default: couponRoutes } = await import('./routes/coupons.js');
 const { default: orderRoutes } = await import('./routes/orders.js');
 const { default: contactRoutes } = await import('./routes/contact.js');
 const { default: adminRoutes } = await import('./routes/admin.js');
+const { default: shippingRoutes } = await import('./routes/shipping.js');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -242,6 +243,7 @@ app.use('/api/coupons', couponRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/contact', contactRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/shipping', shippingRoutes);
 
 function escapeAttr(str = '') {
   return String(str)

@@ -23,3 +23,17 @@ services:
         sync: false
       - key: STRIPE_SECRET_KEY
         sync: false
+      - key: PICKUP_PINCODE
+        value: "400052"
+      - key: SHIPROCKET_EMAIL
+        sync: false
+      - key: SHIPROCKET_PASSWORD
+        sync: false
+      - key: SHIPROCKET_PICKUP_LOCATION
+        value: Primary
+      - key: DELHIVERY_API_TOKEN
+        sync: false
+      - key: DELHIVERY_WAREHOUSE_NAME
+        value: Elixir Arca Mumbai
+      - key: SHIPPING_WEBHOOK_SECRET
+        sync: false

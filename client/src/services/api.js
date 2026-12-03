@@ -41,8 +41,10 @@ export const api = {
   getProfile: (token) => request('/auth/me', { token }),
   updateProfile: (body, token) => request('/auth/profile', { method: 'PUT', body, token }),
 
-  // Coupons & Gateways & Orders
+  // Coupons & Gateways & Orders & Shipping
   validateCoupon: (body) => request('/coupons/validate', { method: 'POST', body }),
+  checkIndiaPincode: (pincode, cod = false) =>
+    request(`/shipping/serviceability?pincode=${encodeURIComponent(pincode)}&cod=${cod ? '1' : '0'}`),
   getGateways: (region) => request(`/orders/gateways?region=${encodeURIComponent(region)}`),
   createRazorpayOrder: (body, token) =>
     request('/orders/razorpay/create-order', { method: 'POST', body, token }),
@@ -79,6 +81,8 @@ export const api = {
   },
   adminUpdateOrderStatus: (id, body, token) =>
     request(`/admin/orders/${id}/status`, { method: 'PUT', body, token }),
+  adminBookIndiaShipment: (id, token) =>
+    request(`/admin/orders/${id}/book-india-shipment`, { method: 'POST', token }),
   adminUpdateReturnStatus: (id, body, token) =>
     request(`/admin/orders/${id}/return`, { method: 'PUT', body, token }),
   adminGetCoupons: (token) => request('/admin/coupons', { token }),
