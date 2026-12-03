@@ -23,7 +23,7 @@ const POLICIES = {
       },
       {
         heading: '3. How to Request a Return',
-        body: 'Sign in using your registered Contact Number & OTP, open the Orders & Returns page, select your order, and click "Request Return / Replacement". Choose Refund or Replacement, select your reason, and submit. Our team reviews requests within 24–48 business hours.',
+        body: 'Sign in using your registered User ID & password, open the Orders & Returns page, select your order, and click "Request Return / Replacement". Choose Refund or Replacement, select your reason, and submit. Our team reviews requests within 24–48 business hours.',
       },
       {
         heading: '4. Refund Processing & Timelines',
@@ -46,7 +46,7 @@ const POLICIES = {
     sections: [
       {
         heading: '1. Information We Collect',
-        body: 'When you browse, sign in via Contact Number & OTP, or place an order on Elixir Arca™, we collect only the details needed to fulfill your ritual: your mobile number, full name, email address (optional for receipts), shipping address, order history, and product reviews you choose to publish.',
+        body: 'When you create an account, sign in with your User ID, or place an order on Elixir Arca™, we collect only the details needed to fulfill your ritual: your User ID, full name, delivery contact number, email address (optional for receipts), shipping address, order history, and product reviews you choose to publish.',
       },
       {
         heading: '2. Payment & Financial Security',
@@ -54,7 +54,7 @@ const POLICIES = {
       },
       {
         heading: '3. How We Use Your Data',
-        body: 'Your information is used solely to authenticate your account via OTP, process and ship orders in India and worldwide, manage return or refund requests, send order status updates, and respond to inquiries submitted on our Contact page.',
+        body: 'Your information is used solely to authenticate your account, process and ship orders in India and worldwide, manage return or refund requests, send order status updates, and respond to inquiries submitted on our Contact page.',
       },
       {
         heading: '4. Database Protection & Retention',

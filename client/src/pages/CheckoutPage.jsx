@@ -181,7 +181,7 @@ export default function CheckoutPage() {
     e.preventDefault();
     if (!isAuthenticated) {
       setAuthModalOpen(true);
-      notify('Please sign in with Phone & OTP to place your order.', 'info');
+      notify('Please sign in or create an account to place your order.', 'info');
       return;
     }
     if (!address.fullName || !address.line1 || !address.city || !address.country) {
@@ -353,17 +353,17 @@ export default function CheckoutPage() {
           </h1>
         </div>
 
-        {/* OTP Login Prompt Banner if not logged in */}
+        {/* Account Sign-In Banner if not logged in */}
         {!isAuthenticated && (
           <div className="mb-8 p-5 rounded-2xl bg-[#18140d] border border-[#d4af37]/45 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
               <Smartphone className="w-5 h-5 text-[#d4af37] mt-0.5 shrink-0" />
               <div>
                 <h3 className="text-sm font-semibold text-[#f5f0e6]">
-                  Verify your Phone Number via OTP
+                  Sign In or Create Your Account
                 </h3>
                 <p className="text-xs text-[#a8a29e] mt-0.5">
-                  Sign in with your Indian or international phone number to track orders and manage returns.
+                  Sign in with your User ID &amp; password (or create a new account) to auto-fill delivery details, track orders, and manage returns.
                 </p>
               </div>
             </div>
@@ -371,7 +371,7 @@ export default function CheckoutPage() {
               onClick={() => setAuthModalOpen(true)}
               className="px-5 py-2.5 rounded-full gold-btn text-xs shrink-0"
             >
-              Sign In with OTP
+              Sign In / Create Account
             </button>
           </div>
         )}
@@ -661,7 +661,7 @@ export default function CheckoutPage() {
                 <span>
                   {isAuthenticated
                     ? `Pay ${formatPrice(totalInr)} via ${selectedGateway?.name?.split(' ')[0] || 'Gateway'}`
-                    : 'Verify Phone OTP & Pay'}
+                    : 'Sign In / Create Account & Pay'}
                 </span>
                 <ArrowRight className="w-4 h-4" />
               </button>

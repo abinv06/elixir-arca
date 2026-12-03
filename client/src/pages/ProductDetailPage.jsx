@@ -98,7 +98,7 @@ export default function ProductDetailPage() {
     e.preventDefault();
     if (!isAuthenticated) {
       setAuthModalOpen(true);
-      notify('Please sign in with Phone & OTP to submit a verified rating.', 'info');
+      notify('Please sign in with your User ID to submit a verified rating.', 'info');
       return;
     }
     setSubmittingReview(true);
@@ -460,7 +460,7 @@ export default function ProductDetailPage() {
                       ? 'Publishing...'
                       : isAuthenticated
                       ? 'Submit Rating & Review'
-                      : 'Sign In with OTP to Review'}
+                      : 'Sign In to Review'}
                   </button>
                 </form>
               </div>

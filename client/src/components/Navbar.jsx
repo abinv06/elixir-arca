@@ -151,7 +151,7 @@ export default function Navbar() {
                 className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full border border-[#d4af37]/35 text-[#e5c98b] hover:bg-[#d4af37]/10 transition"
               >
                 <User className="w-3.5 h-3.5" />
-                <span>OTP Login</span>
+                <span>Sign In</span>
               </button>
             )}
 
@@ -252,7 +252,7 @@ export default function Navbar() {
                 }}
                 className="w-full py-2.5 rounded-xl gold-btn text-sm"
               >
-                Login with Phone &amp; OTP
+                Sign In / Create Account
               </button>
             )}
           </div>

@@ -35,9 +35,9 @@ export const api = {
   getProduct: (id) => request(`/products/${id}`),
   addReview: (id, body, token) => request(`/products/${id}/reviews`, { method: 'POST', body, token }),
 
-  // Auth (Phone + OTP)
-  sendOtp: (body) => request('/auth/send-otp', { method: 'POST', body }),
-  verifyOtp: (body) => request('/auth/verify-otp', { method: 'POST', body }),
+  // Auth (User ID + Password & Registration)
+  registerUser: (body) => request('/auth/register', { method: 'POST', body }),
+  loginUserAccount: (body) => request('/auth/login', { method: 'POST', body }),
   getProfile: (token) => request('/auth/me', { token }),
   updateProfile: (body, token) => request('/auth/profile', { method: 'PUT', body, token }),
 

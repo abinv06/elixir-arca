@@ -40,7 +40,7 @@ export function requireUser(req, res, next) {
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
   const decoded = verifyToken(token);
   if (!decoded || decoded.role !== 'user') {
-    return res.status(401).json({ error: 'Authentication required. Please log in with your phone number and OTP.' });
+    return res.status(401).json({ error: 'Authentication required. Please sign in with your User ID and password.' });
   }
   req.user = decoded;
   next();

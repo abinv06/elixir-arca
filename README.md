@@ -4,7 +4,7 @@ Full-stack luxury botanical skincare e-commerce platform built with **React + Vi
 
 ## Features
 - **Storefront & Catalog**: Dark obsidian & gold theme, category-wise browsing, search, multi-image galleries, and verified star ratings & reviews.
-- **Phone + OTP Authentication**: Indian (`+91`) and international country codes with 6-digit OTP login.
+- **User Account & Login**: Create Account with User ID, Password, Name, Delivery Contact No. & Shipping Address, then Sign In anytime with User ID + Password.
 - **INR (₹) Payments — India & Worldwide**: UPI Instant, Razorpay, Stripe Global, PayPal Express, and Cash on Delivery (India), plus promo coupon validation (`WELCOME10`, `ARCAGOLD15`, `RITUAL200`).
 - **Orders & Returns**: Full order detail view, courier tracking timeline, and customer return/replacement requests.
 - **Admin Dashboard (`/admin`)**: Add/edit/remove products (with multi-image upload), categories, coupons, track/update orders & returns, and manage contact inquiries.

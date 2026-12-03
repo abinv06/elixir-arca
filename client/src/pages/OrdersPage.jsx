@@ -94,13 +94,13 @@ export default function OrdersPage() {
           <Smartphone className="w-12 h-12 text-[#d4af37] mx-auto" />
           <h1 className="font-serif-luxury text-3xl text-[#f5f0e6]">Track Orders &amp; Returns</h1>
           <p className="text-sm text-[#a8a29e]">
-            Sign in with your mobile number &amp; OTP to view order details, courier tracking, and submit returns.
+            Sign in with your User ID &amp; password to view order details, courier tracking, and submit returns.
           </p>
           <button
             onClick={() => setAuthModalOpen(true)}
             className="w-full py-3 rounded-xl gold-btn text-sm"
           >
-            Login with Contact No. &amp; OTP
+            Sign In / Create Account
           </button>
         </div>
       </div>

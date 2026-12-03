@@ -373,145 +373,145 @@ export const repo = {
     };
   },
 
-  // Auth / OTP
-  async saveOtp(fullPhone, record) {
-    if (supabaseAdmin) {
-      const { error } = await supabaseAdmin.from('otp_codes').upsert({
-        phone: fullPhone,
-        otp: record.otp,
-        country_code: record.countryCode,
-        local_number: record.localNumber,
-        expires_at: record.expiresAt,
-        attempts: 0,
-      });
-      if (error) throw new Error(error.message);
-      return;
-    }
-    updateDB((db) => {
-      db.otps[fullPhone] = record;
-    });
-  },
+  // Customer Account Auth (User ID + Password)
+  async registerCustomer({ userId, password, name, countryCode, localNumber, fullPhone, email, address }) {
+    const cleanUserId = userId.trim();
+    const passHash = hashPassword(password);
+    const savedAddress = {
+      id: `addr-${crypto.randomUUID().slice(0, 6)}`,
+      label: 'Primary Delivery',
+      fullName: name.trim(),
+      phone: fullPhone,
+      line1: address.line1.trim(),
+      city: address.city.trim(),
+      state: (address.state || '').trim(),
+      postalCode: (address.postalCode || '').trim(),
+      country: address.country.trim(),
+    };
 
-  async getOtp(fullPhone) {
     if (supabaseAdmin) {
-      const { data } = await supabaseAdmin
-        .from('otp_codes')
-        .select('*')
-        .eq('phone', fullPhone)
+      const { data: existingById } = await supabaseAdmin
+        .from('customers')
+        .select('id')
+        .ilike('user_id', cleanUserId)
         .maybeSingle();
-      if (!data) return null;
-      return {
-        otp: data.otp,
-        countryCode: data.country_code,
-        localNumber: data.local_number,
-        expiresAt: Number(data.expires_at),
-        attempts: data.attempts,
-      };
-    }
-    return readDB().otps[fullPhone] || null;
-  },
-
-  async incrementOtpAttempts(fullPhone) {
-    if (supabaseAdmin) {
-      const current = await this.getOtp(fullPhone);
-      if (current) {
-        await supabaseAdmin
-          .from('otp_codes')
-          .update({ attempts: current.attempts + 1 })
-          .eq('phone', fullPhone);
+      if (existingById) {
+        return { error: 'This User ID is already taken. Please choose another.' };
       }
-      return;
-    }
-    updateDB((db) => {
-      if (db.otps[fullPhone]) db.otps[fullPhone].attempts += 1;
-    });
-  },
 
-  async consumeOtpAndUpsertCustomer(fullPhone, cc, digits, name) {
-    if (supabaseAdmin) {
-      await supabaseAdmin.from('otp_codes').delete().eq('phone', fullPhone);
-      const { data: existing } = await supabaseAdmin
+      const { data: existingByPhone } = await supabaseAdmin
         .from('customers')
         .select('*')
         .eq('phone', fullPhone)
         .maybeSingle();
 
-      if (!existing) {
-        const newRow = {
-          id: `user-${crypto.randomUUID().slice(0, 8)}`,
-          phone: fullPhone,
-          country_code: cc,
-          local_number: digits,
-          name: (name && name.trim()) || 'Valued Patron',
-          email: '',
-          addresses: [],
-        };
-        const { data: inserted, error } = await supabaseAdmin
+      if (existingByPhone && existingByPhone.password_hash) {
+        return { error: 'An account with this contact number already exists. Please sign in.' };
+      }
+
+      if (existingByPhone) {
+        const mergedAddresses = [savedAddress, ...(existingByPhone.addresses || [])];
+        const { data: updated, error } = await supabaseAdmin
           .from('customers')
-          .insert(newRow)
+          .update({
+            user_id: cleanUserId,
+            password_hash: passHash,
+            name: name.trim(),
+            email: (email || existingByPhone.email || '').trim(),
+            addresses: mergedAddresses,
+          })
+          .eq('id', existingByPhone.id)
           .select()
           .single();
-        if (error) throw new Error(error.message);
+        if (error) return { error: error.message };
         return {
+          user: {
+            id: updated.id,
+            userId: updated.user_id,
+            phone: updated.phone,
+            countryCode: updated.country_code,
+            localNumber: updated.local_number,
+            name: updated.name,
+            email: updated.email || '',
+            addresses: updated.addresses || [],
+            createdAt: updated.created_at,
+          },
+        };
+      }
+
+      const newRow = {
+        id: `user-${crypto.randomUUID().slice(0, 8)}`,
+        user_id: cleanUserId,
+        password_hash: passHash,
+        phone: fullPhone,
+        country_code: countryCode,
+        local_number: localNumber,
+        name: name.trim(),
+        email: (email || '').trim(),
+        addresses: [savedAddress],
+      };
+      const { data: inserted, error } = await supabaseAdmin
+        .from('customers')
+        .insert(newRow)
+        .select()
+        .single();
+      if (error) return { error: error.message };
+      return {
+        user: {
           id: inserted.id,
+          userId: inserted.user_id,
           phone: inserted.phone,
           countryCode: inserted.country_code,
           localNumber: inserted.local_number,
           name: inserted.name,
-          email: inserted.email,
+          email: inserted.email || '',
           addresses: inserted.addresses || [],
           createdAt: inserted.created_at,
-        };
-      }
-
-      if (name && name.trim() && existing.name === 'Valued Patron') {
-        await supabaseAdmin
-          .from('customers')
-          .update({ name: name.trim() })
-          .eq('id', existing.id);
-        existing.name = name.trim();
-      }
-
-      return {
-        id: existing.id,
-        phone: existing.phone,
-        countryCode: existing.country_code,
-        localNumber: existing.local_number,
-        name: existing.name,
-        email: existing.email || '',
-        addresses: existing.addresses || [],
-        createdAt: existing.created_at,
+        },
       };
     }
 
     return updateDB((draft) => {
-      delete draft.otps[fullPhone];
-      let existing = draft.users.find((u) => u.phone === fullPhone);
-      if (!existing) {
-        existing = {
-          id: `user-${crypto.randomUUID().slice(0, 8)}`,
-          phone: fullPhone,
-          countryCode: cc,
-          localNumber: digits,
-          name: (name && name.trim()) || 'Valued Patron',
-          email: '',
-          addresses: [],
-          createdAt: new Date().toISOString(),
-        };
-        draft.users.push(existing);
-      } else if (name && name.trim() && existing.name === 'Valued Patron') {
-        existing.name = name.trim();
+      if (draft.users.some((u) => (u.userId || '').toLowerCase() === cleanUserId.toLowerCase())) {
+        return { error: 'This User ID is already taken. Please choose another.' };
       }
-      return existing;
+      if (draft.users.some((u) => u.phone === fullPhone && u.passwordHash)) {
+        return { error: 'An account with this contact number already exists. Please sign in.' };
+      }
+      const user = {
+        id: `user-${crypto.randomUUID().slice(0, 8)}`,
+        userId: cleanUserId,
+        passwordHash: passHash,
+        phone: fullPhone,
+        countryCode,
+        localNumber,
+        name: name.trim(),
+        email: (email || '').trim(),
+        addresses: [savedAddress],
+        createdAt: new Date().toISOString(),
+      };
+      draft.users.push(user);
+      const { passwordHash: _omit, ...safeUser } = user;
+      return { user: safeUser };
     });
   },
 
-  async getCustomerById(id) {
+  async loginCustomer(userId, password) {
+    const cleanId = String(userId || '').trim();
+    if (!cleanId || !password) return null;
+
     if (supabaseAdmin) {
-      const { data } = await supabaseAdmin.from('customers').select('*').eq('id', id).maybeSingle();
-      if (!data) return null;
+      const { data } = await supabaseAdmin
+        .from('customers')
+        .select('*')
+        .ilike('user_id', cleanId)
+        .maybeSingle();
+      if (!data || !data.password_hash || !verifyPassword(password, data.password_hash)) {
+        return null;
+      }
       return {
         id: data.id,
+        userId: data.user_id,
         phone: data.phone,
         countryCode: data.country_code,
         localNumber: data.local_number,
@@ -521,7 +521,38 @@ export const repo = {
         createdAt: data.created_at,
       };
     }
-    return readDB().users.find((u) => u.id === id) || null;
+
+    const db = readDB();
+    const found = db.users.find(
+      (u) => (u.userId || '').toLowerCase() === cleanId.toLowerCase()
+    );
+    if (!found || !found.passwordHash || !verifyPassword(password, found.passwordHash)) {
+      return null;
+    }
+    const { passwordHash: _omit, ...safeUser } = found;
+    return safeUser;
+  },
+
+  async getCustomerById(id) {
+    if (supabaseAdmin) {
+      const { data } = await supabaseAdmin.from('customers').select('*').eq('id', id).maybeSingle();
+      if (!data) return null;
+      return {
+        id: data.id,
+        userId: data.user_id || '',
+        phone: data.phone,
+        countryCode: data.country_code,
+        localNumber: data.local_number,
+        name: data.name,
+        email: data.email || '',
+        addresses: data.addresses || [],
+        createdAt: data.created_at,
+      };
+    }
+    const found = readDB().users.find((u) => u.id === id);
+    if (!found) return null;
+    const { passwordHash: _omit, ...safeUser } = found;
+    return safeUser;
   },
 
   async updateCustomerProfile(id, { name, email, address }) {

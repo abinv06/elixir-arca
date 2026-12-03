@@ -95,12 +95,12 @@ const apiLimiter = rateLimit({
   message: { error: 'Too many requests. Please slow down and try again shortly.' },
 });
 
-const otpLimiter = rateLimit({
-  windowMs: 10 * 60 * 1000,
-  max: 10,
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 25,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Too many OTP requests. Please wait 10 minutes before retrying.' },
+  message: { error: 'Too many authentication attempts. Please wait a few minutes.' },
 });
 
 const adminLoginLimiter = rateLimit({
@@ -112,8 +112,8 @@ const adminLoginLimiter = rateLimit({
 });
 
 app.use('/api', apiLimiter);
-app.use('/api/auth/send-otp', otpLimiter);
-app.use('/api/auth/verify-otp', otpLimiter);
+app.use('/api/auth/register', authLimiter);
+app.use('/api/auth/login', authLimiter);
 app.use('/api/admin/login', adminLoginLimiter);
 
 const uploadsDir = path.join(__dirname, 'uploads');
